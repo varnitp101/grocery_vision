@@ -1,15 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import '../../../core/theme/app_theme.dart';
-import '../../../core/theme/theme_provider.dart';
+import 'package:grocery_vision/core/theme/app_theme.dart';
+import 'package:grocery_vision/core/theme/theme_provider.dart';
+import 'package:grocery_vision/features/auth/providers/auth_provider.dart';
+import 'package:grocery_vision/features/auth/screens/login_screen.dart';
 
 class ProfileScreen extends ConsumerWidget {
   const ProfileScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final user = FirebaseAuth.instance.currentUser;
+    final authState = ref.watch(authStateProvider);
+    final user = authState.asData?.value ?? FirebaseAuth.instance.currentUser;
     final themeMode = ref.watch(themeProvider);
     final isDark = themeMode == ThemeMode.dark ||
         (themeMode == ThemeMode.system && MediaQuery.of(context).platformBrightness == Brightness.dark);
@@ -212,7 +215,7 @@ class ProfileScreen extends ConsumerWidget {
                   isDark: isDark,
                   iconColor: Colors.redAccent,
                   titleColor: Colors.redAccent,
-                  onTap: () => _showSignOutDialog(context),
+                  onTap: () => _showSignOutDialog(context, ref),
                 ),
                 _Divider(isDark: isDark),
                 _ProfileTile(
@@ -221,7 +224,7 @@ class ProfileScreen extends ConsumerWidget {
                   isDark: isDark,
                   iconColor: Colors.redAccent,
                   titleColor: Colors.redAccent,
-                  onTap: () => _showDeleteAccountDialog(context),
+                  onTap: () => _showDeleteAccountDialog(context, ref),
                 ),
               ],
             ),
@@ -387,7 +390,7 @@ class ProfileScreen extends ConsumerWidget {
     );
   }
 
-  void _showSignOutDialog(BuildContext context) {
+  void _showSignOutDialog(BuildContext context, WidgetRef ref) {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -402,11 +405,13 @@ class ProfileScreen extends ConsumerWidget {
           ),
           ElevatedButton(
             onPressed: () async {
-              await FirebaseAuth.instance.signOut();
+              await ref.read(authControllerProvider).signOut();
               if (ctx.mounted) {
                 Navigator.of(ctx).pop();
-
-                Navigator.of(context).pushNamedAndRemoveUntil('/', (route) => false);
+                Navigator.of(context).pushAndRemoveUntil(
+                  MaterialPageRoute(builder: (_) => const LoginScreen()),
+                  (route) => false,
+                );
               }
             },
             style: ElevatedButton.styleFrom(
@@ -421,7 +426,7 @@ class ProfileScreen extends ConsumerWidget {
     );
   }
 
-  void _showDeleteAccountDialog(BuildContext context) {
+  void _showDeleteAccountDialog(BuildContext context, WidgetRef ref) {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -441,9 +446,13 @@ class ProfileScreen extends ConsumerWidget {
             onPressed: () async {
               try {
                 await FirebaseAuth.instance.currentUser?.delete();
+                await ref.read(authControllerProvider).signOut();
                 if (ctx.mounted) {
                   Navigator.of(ctx).pop();
-                  Navigator.of(context).pushNamedAndRemoveUntil('/', (route) => false);
+                  Navigator.of(context).pushAndRemoveUntil(
+                    MaterialPageRoute(builder: (_) => const LoginScreen()),
+                    (route) => false,
+                  );
                 }
               } catch (e) {
                 if (ctx.mounted) {

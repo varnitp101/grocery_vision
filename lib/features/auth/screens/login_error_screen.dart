@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../services/tts_service.dart';
 
-class LoginErrorScreen extends StatelessWidget {
+class LoginErrorScreen extends ConsumerStatefulWidget {
   final String title;
   final String? errorMessage;
 
@@ -9,6 +11,21 @@ class LoginErrorScreen extends StatelessWidget {
     this.title = 'INVALID\nLOGIN',
     this.errorMessage,
   });
+
+  @override
+  ConsumerState<LoginErrorScreen> createState() => _LoginErrorScreenState();
+}
+
+class _LoginErrorScreenState extends ConsumerState<LoginErrorScreen> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final message = widget.errorMessage ?? 'Check your email and password and try again.';
+      final speechText = '${widget.title.replaceAll("\n", " ")}. $message Tap try again button at the bottom of the screen.';
+      ref.read(ttsServiceProvider).speak(speechText);
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -31,8 +48,8 @@ class LoginErrorScreen extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 48),
                     decoration: BoxDecoration(
                       color: bgColor,
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: Colors.white, width: 6),
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: Colors.white, width: 4),
                       boxShadow: const [
                         BoxShadow(color: Colors.black54, blurRadius: 10),
                       ],
@@ -43,19 +60,19 @@ class LoginErrorScreen extends StatelessWidget {
                         const Icon(Icons.gpp_maybe, color: Colors.white, size: 72),
                         const SizedBox(height: 32),
                         Text(
-                          title,
+                          widget.title,
                           textAlign: TextAlign.center,
                           style: const TextStyle(
                             color: Colors.white,
-                            fontSize: 36,
+                            fontSize: 32,
                             fontWeight: FontWeight.bold,
-                            height: 0.95,
+                            height: 1.0,
                             letterSpacing: 1.0,
                           ),
                         ),
                         const SizedBox(height: 16),
                         Text(
-                          errorMessage ?? 'Check your email and password and try again.',
+                          widget.errorMessage ?? 'Check your email and password and try again.',
                           textAlign: TextAlign.center,
                           style: const TextStyle(
                             color: Colors.white,
@@ -70,7 +87,6 @@ class LoginErrorScreen extends StatelessWidget {
               ),
             ),
 
-
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
               child: Semantics(
@@ -78,13 +94,13 @@ class LoginErrorScreen extends StatelessWidget {
                 label: 'Try Again',
                 child: SizedBox(
                   width: double.infinity,
-                  height: 88,
+                  height: 80,
                   child: ElevatedButton(
                     onPressed: () => Navigator.of(context).pop(),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: Colors.white,
                       foregroundColor: bgColor,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                       elevation: 10,
                     ),
                     child: const Text(
@@ -98,7 +114,7 @@ class LoginErrorScreen extends StatelessWidget {
                   ),
                 ),
               ),
-            )
+            ),
           ],
         ),
       ),

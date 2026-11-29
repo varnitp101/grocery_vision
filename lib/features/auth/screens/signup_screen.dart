@@ -21,11 +21,52 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
   bool _isLoading = false;
 
   void _signup() async {
+    final name = _nameController.text.trim();
+    final email = _emailController.text.trim();
+    final password = _passwordController.text.trim();
+
+    if (name.isEmpty) {
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => const LoginErrorScreen(
+            title: 'MISSING\nNAME',
+            errorMessage: 'Please enter your full name.',
+          ),
+        ),
+      );
+      return;
+    }
+
+    if (email.isEmpty || !email.contains('@')) {
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => const LoginErrorScreen(
+            title: 'INVALID\nEMAIL',
+            errorMessage: 'Please enter a valid email address.',
+          ),
+        ),
+      );
+      return;
+    }
+
+    if (password.length < 6) {
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => const LoginErrorScreen(
+            title: 'WEAK\nPASSWORD',
+            errorMessage: 'Password must be at least 6 characters long.',
+          ),
+        ),
+      );
+      return;
+    }
+
     setState(() => _isLoading = true);
     try {
       await ref.read(authControllerProvider).signUpWithEmail(
-            _emailController.text.trim(),
-            _passwordController.text.trim(),
+            email,
+            password,
+            displayName: name,
           );
       if (mounted) {
         Navigator.of(context).pushReplacement(
@@ -236,7 +277,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
-                            'Strong passwords ensure better clinical data security.',
+                            'Strong passwords ensure better account security.',
                             style: TextStyle(color: Colors.white.withValues(alpha: 0.5), fontSize: 12),
                           ),
                         ),

@@ -1,8 +1,23 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../dashboard/screens/dashboard_screen.dart';
+import '../../../services/tts_service.dart';
 
-class LoginSuccessScreen extends StatelessWidget {
+class LoginSuccessScreen extends ConsumerStatefulWidget {
   const LoginSuccessScreen({super.key});
+
+  @override
+  ConsumerState<LoginSuccessScreen> createState() => _LoginSuccessScreenState();
+}
+
+class _LoginSuccessScreenState extends ConsumerState<LoginSuccessScreen> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      ref.read(ttsServiceProvider).speak('Login successful. Welcome back to Grocery Eye.');
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -20,7 +35,6 @@ class LoginSuccessScreen extends StatelessWidget {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-
                     Container(
                       width: 128,
                       height: 128,
@@ -28,7 +42,11 @@ class LoginSuccessScreen extends StatelessWidget {
                         shape: BoxShape.circle,
                         border: Border.all(color: primaryColor, width: 6),
                         boxShadow: [
-                          BoxShadow(color: primaryColor.withValues(alpha: 0.2), blurRadius: 20, spreadRadius: 5),
+                          BoxShadow(
+                            color: primaryColor.withValues(alpha: 0.2),
+                            blurRadius: 20,
+                            spreadRadius: 5,
+                          ),
                         ],
                       ),
                       child: const Center(
@@ -36,7 +54,6 @@ class LoginSuccessScreen extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 48),
-
 
                     const Text(
                       'LOGIN\nSUCCESSFUL',
@@ -64,13 +81,12 @@ class LoginSuccessScreen extends StatelessWidget {
               ),
             ),
 
-
             Container(
               padding: EdgeInsets.only(
                 left: 24,
                 right: 24,
                 top: 24,
-                bottom: 24 + MediaQuery.of(context).padding.bottom
+                bottom: 24 + MediaQuery.of(context).padding.bottom,
               ),
               decoration: const BoxDecoration(
                 border: Border(top: BorderSide(color: Colors.white10)),
@@ -80,7 +96,7 @@ class LoginSuccessScreen extends StatelessWidget {
                 label: 'Enter App',
                 child: SizedBox(
                   width: double.infinity,
-                  height: 112,
+                  height: 96,
                   child: ElevatedButton(
                     onPressed: () {
                       Navigator.of(context).pushReplacement(
@@ -89,7 +105,7 @@ class LoginSuccessScreen extends StatelessWidget {
                     },
                     style: ElevatedButton.styleFrom(
                       backgroundColor: primaryColor,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                       elevation: 10,
                       shadowColor: primaryColor.withValues(alpha: 0.3),
                     ),
@@ -100,13 +116,13 @@ class LoginSuccessScreen extends StatelessWidget {
                           'ENTER APP',
                           style: TextStyle(
                             color: bgColor,
-                            fontSize: 24,
+                            fontSize: 22,
                             fontWeight: FontWeight.bold,
                             letterSpacing: 2.0,
                           ),
                         ),
                         SizedBox(width: 12),
-                        Icon(Icons.arrow_forward, color: bgColor, size: 32),
+                        Icon(Icons.arrow_forward, color: bgColor, size: 28),
                       ],
                     ),
                   ),
