@@ -1,6 +1,6 @@
 import 'dart:math';
-import 'dart:typed_data';
 import 'package:camera/camera.dart';
+import 'package:flutter/foundation.dart';
 import 'package:image/image.dart' as img;
 
 class LetterboxInfo {
@@ -433,7 +433,7 @@ class ImageConverter {
           }
         }
 
-        return Uint8List.fromList(img.encodeJpg(outImage, quality: 85));
+        return Uint8List.fromList(img.encodeJpg(outImage, quality: 95));
       }
 
       if (cameraImage.format.group == ImageFormatGroup.bgra8888) {
@@ -469,7 +469,7 @@ class ImageConverter {
           }
         }
 
-        return Uint8List.fromList(img.encodeJpg(outImage, quality: 85));
+        return Uint8List.fromList(img.encodeJpg(outImage, quality: 95));
       }
 
       return null;
@@ -478,8 +478,204 @@ class ImageConverter {
     }
   }
 
+  /// Offloads CameraImage -> JPEG encoding onto a background isolate so UI/TTS
+  /// transitions remain instant even at 1280x720 resolution.
+  static Future<Uint8List?> convertCameraImageToJpegAsync(
+    CameraImage cameraImage, {
+    int sensorOrientation = 90,
+  }) async {
+    try {
+      if (cameraImage.format.group == ImageFormatGroup.yuv420 &&
+          cameraImage.planes.length >= 3) {
+        final payload = _RawFramePayload.fromYuv420(
+          cameraImage,
+          sensorOrientation: sensorOrientation,
+        );
+        return await compute(_encodeRawFramePayload, payload);
+      }
+      if (cameraImage.format.group == ImageFormatGroup.bgra8888 &&
+          cameraImage.planes.isNotEmpty) {
+        final payload = _RawFramePayload.fromBgra(
+          cameraImage,
+          sensorOrientation: sensorOrientation,
+        );
+        return await compute(_encodeRawFramePayload, payload);
+      }
+      return null;
+    } catch (_) {
+      return convertCameraImageToJpeg(
+        cameraImage,
+        sensorOrientation: sensorOrientation,
+      );
+    }
+  }
+
   /// Decodes JPEG/PNG bytes into img.Image
   static img.Image? decodeImageBytes(Uint8List bytes) {
     return img.decodeImage(bytes);
   }
+}
+
+class _RawFramePayload {
+  final int width;
+  final int height;
+  final int sensorOrientation;
+  final bool isBgra;
+  final Uint8List plane0;
+  final int rowStride0;
+  final int pixelStride0;
+  final Uint8List? plane1;
+  final int rowStride1;
+  final int pixelStride1;
+  final Uint8List? plane2;
+  final int rowStride2;
+  final int pixelStride2;
+
+  const _RawFramePayload({
+    required this.width,
+    required this.height,
+    required this.sensorOrientation,
+    required this.isBgra,
+    required this.plane0,
+    required this.rowStride0,
+    required this.pixelStride0,
+    this.plane1,
+    this.rowStride1 = 0,
+    this.pixelStride1 = 1,
+    this.plane2,
+    this.rowStride2 = 0,
+    this.pixelStride2 = 1,
+  });
+
+  factory _RawFramePayload.fromYuv420(
+    CameraImage image, {
+    required int sensorOrientation,
+  }) {
+    final p0 = image.planes[0];
+    final p1 = image.planes[1];
+    final p2 = image.planes[2];
+    return _RawFramePayload(
+      width: image.width,
+      height: image.height,
+      sensorOrientation: sensorOrientation,
+      isBgra: false,
+      plane0: Uint8List.fromList(p0.bytes),
+      rowStride0: p0.bytesPerRow,
+      pixelStride0: p0.bytesPerPixel ?? 1,
+      plane1: Uint8List.fromList(p1.bytes),
+      rowStride1: p1.bytesPerRow,
+      pixelStride1: p1.bytesPerPixel ?? 1,
+      plane2: Uint8List.fromList(p2.bytes),
+      rowStride2: p2.bytesPerRow,
+      pixelStride2: p2.bytesPerPixel ?? 1,
+    );
+  }
+
+  factory _RawFramePayload.fromBgra(
+    CameraImage image, {
+    required int sensorOrientation,
+  }) {
+    final p0 = image.planes[0];
+    return _RawFramePayload(
+      width: image.width,
+      height: image.height,
+      sensorOrientation: sensorOrientation,
+      isBgra: true,
+      plane0: Uint8List.fromList(p0.bytes),
+      rowStride0: p0.bytesPerRow,
+      pixelStride0: p0.bytesPerPixel ?? 4,
+    );
+  }
+}
+
+Uint8List? _encodeRawFramePayload(_RawFramePayload p) {
+  final int srcWidth = p.width;
+  final int srcHeight = p.height;
+  final bool isRotated = p.sensorOrientation == 90 || p.sensorOrientation == 270;
+  final int outWidth = isRotated ? srcHeight : srcWidth;
+  final int outHeight = isRotated ? srcWidth : srcHeight;
+  final img.Image outImage = img.Image(width: outWidth, height: outHeight);
+
+  if (!p.isBgra && p.plane1 != null && p.plane2 != null) {
+    final yBytes = p.plane0;
+    final uBytes = p.plane1!;
+    final vBytes = p.plane2!;
+
+    for (int sy = 0; sy < srcHeight; sy++) {
+      final int yRow = sy * p.rowStride0;
+      final int uvY = sy >> 1;
+      final int uvURow = uvY * p.rowStride1;
+      final int uvVRow = uvY * p.rowStride2;
+
+      for (int sx = 0; sx < srcWidth; sx++) {
+        final int yIdx = yRow + sx * p.pixelStride0;
+        final int uvX = sx >> 1;
+        final int uIdx = uvURow + uvX * p.pixelStride1;
+        final int vIdx = uvVRow + uvX * p.pixelStride2;
+
+        if (yIdx >= yBytes.length || uIdx >= uBytes.length || vIdx >= vBytes.length) {
+          continue;
+        }
+
+        final int y = yBytes[yIdx];
+        final int u = uBytes[uIdx];
+        final int v = vBytes[vIdx];
+
+        final int r = (y + (((v - 128) * 1436) >> 10)).clamp(0, 255);
+        final int g =
+            (y - (((u - 128) * 352) >> 10) - (((v - 128) * 731) >> 10)).clamp(0, 255);
+        final int b = (y + (((u - 128) * 1815) >> 10)).clamp(0, 255);
+
+        int dx, dy;
+        if (p.sensorOrientation == 90) {
+          dx = srcHeight - 1 - sy;
+          dy = sx;
+        } else if (p.sensorOrientation == 270) {
+          dx = sy;
+          dy = srcWidth - 1 - sx;
+        } else if (p.sensorOrientation == 180) {
+          dx = srcWidth - 1 - sx;
+          dy = srcHeight - 1 - sy;
+        } else {
+          dx = sx;
+          dy = sy;
+        }
+        outImage.setPixelRgb(dx, dy, r, g, b);
+      }
+    }
+    return Uint8List.fromList(img.encodeJpg(outImage, quality: 90));
+  }
+
+  if (p.isBgra) {
+    final bytes = p.plane0;
+    for (int sy = 0; sy < srcHeight; sy++) {
+      for (int sx = 0; sx < srcWidth; sx++) {
+        final int idx = sy * p.rowStride0 + sx * 4;
+        if (idx + 3 >= bytes.length) continue;
+
+        final int b = bytes[idx];
+        final int g = bytes[idx + 1];
+        final int r = bytes[idx + 2];
+
+        int dx, dy;
+        if (p.sensorOrientation == 90) {
+          dx = srcHeight - 1 - sy;
+          dy = sx;
+        } else if (p.sensorOrientation == 270) {
+          dx = sy;
+          dy = srcWidth - 1 - sx;
+        } else if (p.sensorOrientation == 180) {
+          dx = srcWidth - 1 - sx;
+          dy = srcHeight - 1 - sy;
+        } else {
+          dx = sx;
+          dy = sy;
+        }
+        outImage.setPixelRgb(dx, dy, r, g, b);
+      }
+    }
+    return Uint8List.fromList(img.encodeJpg(outImage, quality: 90));
+  }
+
+  return null;
 }

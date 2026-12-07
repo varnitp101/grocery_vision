@@ -27,7 +27,7 @@ class _SimilarProductsScreenState extends ConsumerState<SimilarProductsScreen> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
-        _announceSuggestions();
+        _announceSuggestions(userInitiated: false);
       }
     });
   }
@@ -43,7 +43,7 @@ class _SimilarProductsScreenState extends ConsumerState<SimilarProductsScreen> {
     return 'Tea & Beverages';
   }
 
-  Future<void> _announceSuggestions() async {
+  Future<void> _announceSuggestions({bool userInitiated = true}) async {
     if (!mounted) return;
     final catalogService = ref.read(mallCatalogServiceProvider);
     final activeMall = _currentMall;
@@ -59,7 +59,11 @@ class _SimilarProductsScreenState extends ConsumerState<SimilarProductsScreen> {
           ? 'No other $category found in $activeMall for ${widget.scannedProduct!.name}.'
           : 'No $category found in $activeMall.';
       if (!mounted) return;
-      await ref.read(ttsServiceProvider).speak(speech, priority: TtsPriority.immediate);
+      await ref.read(ttsServiceProvider).speak(
+            speech,
+            priority: TtsPriority.immediate,
+            isAutoScreenSummary: !userInitiated,
+          );
       return;
     }
 
@@ -77,7 +81,11 @@ class _SimilarProductsScreenState extends ConsumerState<SimilarProductsScreen> {
     }
 
     if (!mounted) return;
-    await ref.read(ttsServiceProvider).speak(speech, priority: TtsPriority.immediate);
+    await ref.read(ttsServiceProvider).speak(
+          speech,
+          priority: TtsPriority.immediate,
+          isAutoScreenSummary: !userInitiated,
+        );
   }
 
   @override
@@ -119,7 +127,9 @@ class _SimilarProductsScreenState extends ConsumerState<SimilarProductsScreen> {
             icon: const Icon(Icons.arrow_back_rounded, color: Colors.white, size: 26),
             onPressed: () {
               ref.read(ttsServiceProvider).stop();
-              Navigator.of(context).pop();
+              if (Navigator.of(context).canPop()) {
+                Navigator.of(context).pop();
+              }
             },
           ),
         ),
@@ -151,7 +161,7 @@ class _SimilarProductsScreenState extends ConsumerState<SimilarProductsScreen> {
             button: true,
             child: IconButton(
               icon: const Icon(Icons.volume_up_rounded, color: primaryAmber, size: 26),
-              onPressed: _announceSuggestions,
+              onPressed: () => _announceSuggestions(userInitiated: true),
             ),
           ),
         ],
@@ -419,14 +429,13 @@ class _SimilarProductCard extends StatelessWidget {
 
     final semanticDescription =
         '${item.name}, brand ${item.brand}, weight ${item.weight}. '
-        'Price at $activeMall is ₹${mallPrice.toStringAsFixed(0)}. '
+        'Price at $activeMall is ₹${mallPrice.toStringAsFixed(0)}, '
         'MRP ₹${item.mrp.toStringAsFixed(0)}. '
-        '${savings > 0 ? "You save ₹${savings.toStringAsFixed(0)}." : ""} '
-        'Double tap to view full product details, or double tap add to cart button.';
+        '${savings > 0 ? "You save ₹${savings.toStringAsFixed(0)}." : ""}';
 
     return Semantics(
-      label: semanticDescription,
       container: true,
+      explicitChildNodes: true,
       child: Container(
         decoration: BoxDecoration(
           color: cardBg,
@@ -440,235 +449,247 @@ class _SimilarProductCard extends StatelessWidget {
             ),
           ],
         ),
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            onTap: onOpenDetails,
-            borderRadius: BorderRadius.circular(18),
-            splashColor: primaryAmber.withAlpha(30),
-            highlightColor: Colors.white.withAlpha(15),
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Brand, Size & Details Pill Row
-                  Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withAlpha(15),
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: Text(
-                          item.brand.toUpperCase(),
-                          style: const TextStyle(
-                            color: Colors.white70,
-                            fontSize: 11,
-                            fontWeight: FontWeight.bold,
-                            letterSpacing: 1.0,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: Colors.cyan.withAlpha(30),
-                          borderRadius: BorderRadius.circular(6),
-                          border: Border.all(color: Colors.cyan.withAlpha(80)),
-                        ),
-                        child: Text(
-                          item.weight,
-                          style: const TextStyle(
-                            color: Colors.cyanAccent,
-                            fontSize: 11,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ),
-                      const Spacer(),
-                      // Clickable Details indicator chip
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: primaryAmber.withAlpha(25),
-                          borderRadius: BorderRadius.circular(6),
-                          border: Border.all(color: primaryAmber.withAlpha(120)),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Semantics(
+                button: true,
+                label: semanticDescription,
+                hint: 'Double tap to open product summary',
+                onTap: onOpenDetails,
+                child: InkWell(
+                  onTap: onOpenDetails,
+                  borderRadius: BorderRadius.circular(12),
+                  child: ExcludeSemantics(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // Brand, Size & Details Pill Row
+                        Row(
                           children: [
-                            Text(
-                              'DETAILS',
-                              style: TextStyle(
-                                color: primaryAmber,
-                                fontSize: 10,
-                                fontWeight: FontWeight.bold,
-                                letterSpacing: 0.8,
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                              decoration: BoxDecoration(
+                                color: Colors.white.withAlpha(15),
+                                borderRadius: BorderRadius.circular(6),
                               ),
-                            ),
-                            const SizedBox(width: 2),
-                            Icon(Icons.chevron_right_rounded, size: 14, color: primaryAmber),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-
-                  // Product Name
-                  Text(
-                    item.name,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                      height: 1.2,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-
-                  // Price & Savings Row (Inside this mall only)
-                  Row(
-                    children: [
-                      // Mall Price Tag
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                        decoration: BoxDecoration(
-                          color: primaryAmber.withAlpha(30),
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: primaryAmber.withAlpha(150)),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              item.formattedPriceForMall(activeMall),
-                              style: TextStyle(
-                                color: primaryAmber,
-                                fontSize: 20,
-                                fontWeight: FontWeight.w900,
-                              ),
-                            ),
-                            const SizedBox(width: 4),
-                            Text(
-                              'at $activeMall',
-                              style: TextStyle(
-                                color: primaryAmber.withAlpha(200),
-                                fontSize: 11,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-
-                      // MRP strike-through
-                      if (item.mrp > mallPrice) ...[
-                        Text(
-                          item.formattedMrp,
-                          style: const TextStyle(
-                            color: Colors.white38,
-                            fontSize: 15,
-                            decoration: TextDecoration.lineThrough,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: Colors.greenAccent.withAlpha(30),
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: Colors.greenAccent.withAlpha(120)),
-                          ),
-                          child: Text(
-                            'SAVE ${item.formattedSavingsForMall(activeMall)} ($savingsPercent%)',
-                            style: const TextStyle(
-                              color: Colors.greenAccent,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w900,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                  const SizedBox(height: 14),
-
-                  // Dual Action Buttons: Details and Add to Cart
-                  Row(
-                    children: [
-                      Expanded(
-                        flex: 4,
-                        child: Semantics(
-                          label: 'View details for ${item.name}',
-                          button: true,
-                          child: OutlinedButton.icon(
-                            onPressed: onOpenDetails,
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: Colors.white,
-                              side: BorderSide(
-                                color: Colors.white.withAlpha(70),
-                                width: 1.2,
-                              ),
-                              padding: const EdgeInsets.symmetric(vertical: 12),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                            ),
-                            icon: const Icon(Icons.info_outline_rounded, size: 18),
-                            label: const Text(
-                              'DETAILS',
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.bold,
-                                letterSpacing: 0.8,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        flex: 5,
-                        child: Semantics(
-                          label: 'Add ${item.name} to cart for ${item.formattedPriceForMall(activeMall)}',
-                          button: true,
-                          child: ElevatedButton.icon(
-                            onPressed: onAddToCart,
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: primaryAmber,
-                              foregroundColor: const Color(0xFF0A192F),
-                              padding: const EdgeInsets.symmetric(vertical: 12),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              elevation: 2,
-                            ),
-                            icon: const Icon(Icons.add_shopping_cart_rounded, size: 18),
-                            label: FittedBox(
-                              fit: BoxFit.scaleDown,
                               child: Text(
-                                'ADD TO CART',
+                                item.brand.toUpperCase(),
                                 style: const TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w900,
-                                  letterSpacing: 0.5,
+                                  color: Colors.white70,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.bold,
+                                  letterSpacing: 1.0,
                                 ),
                               ),
                             ),
+                            const SizedBox(width: 8),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                              decoration: BoxDecoration(
+                                color: Colors.cyan.withAlpha(30),
+                                borderRadius: BorderRadius.circular(6),
+                                border: Border.all(color: Colors.cyan.withAlpha(80)),
+                              ),
+                              child: Text(
+                                item.weight,
+                                style: const TextStyle(
+                                  color: Colors.cyanAccent,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ),
+                            const Spacer(),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                              decoration: BoxDecoration(
+                                color: primaryAmber.withAlpha(25),
+                                borderRadius: BorderRadius.circular(6),
+                                border: Border.all(color: primaryAmber.withAlpha(120)),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    'DETAILS',
+                                    style: TextStyle(
+                                      color: primaryAmber,
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.bold,
+                                      letterSpacing: 0.8,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 2),
+                                  Icon(Icons.chevron_right_rounded, size: 14, color: primaryAmber),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 10),
+                        Text(
+                          item.name,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                            height: 1.2,
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                              decoration: BoxDecoration(
+                                color: primaryAmber.withAlpha(30),
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(color: primaryAmber.withAlpha(150)),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    item.formattedPriceForMall(activeMall),
+                                    style: TextStyle(
+                                      color: primaryAmber,
+                                      fontSize: 20,
+                                      fontWeight: FontWeight.w900,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    'at $activeMall',
+                                    style: TextStyle(
+                                      color: primaryAmber.withAlpha(200),
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            if (item.mrp > mallPrice) ...[
+                              Text(
+                                item.formattedMrp,
+                                style: const TextStyle(
+                                  color: Colors.white38,
+                                  fontSize: 15,
+                                  decoration: TextDecoration.lineThrough,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Flexible(
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                  decoration: BoxDecoration(
+                                    color: Colors.greenAccent.withAlpha(30),
+                                    borderRadius: BorderRadius.circular(8),
+                                    border: Border.all(color: Colors.greenAccent.withAlpha(120)),
+                                  ),
+                                  child: Text(
+                                    'SAVE ${item.formattedSavingsForMall(activeMall)} ($savingsPercent%)',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      color: Colors.greenAccent,
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w900,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
+
+              // Dual Action Buttons: Details and Add to Cart (distinct sibling TalkBack nodes)
+              Row(
+                children: [
+                  Expanded(
+                    flex: 4,
+                    child: Semantics(
+                      label: 'View details for ${item.name}',
+                      button: true,
+                      child: OutlinedButton.icon(
+                        onPressed: onOpenDetails,
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: Colors.white,
+                          side: BorderSide(
+                            color: Colors.white.withAlpha(70),
+                            width: 1.2,
+                          ),
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                        icon: const ExcludeSemantics(
+                          child: Icon(Icons.info_outline_rounded, size: 18),
+                        ),
+                        label: const ExcludeSemantics(
+                          child: Text(
+                            'DETAILS',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                              letterSpacing: 0.8,
+                            ),
                           ),
                         ),
                       ),
-                    ],
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    flex: 5,
+                    child: Semantics(
+                      label: 'Add ${item.name} to cart for ${item.formattedPriceForMall(activeMall)}',
+                      button: true,
+                      child: ElevatedButton.icon(
+                        onPressed: onAddToCart,
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: primaryAmber,
+                          foregroundColor: const Color(0xFF0A192F),
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          elevation: 2,
+                        ),
+                        icon: const ExcludeSemantics(
+                          child: Icon(Icons.add_shopping_cart_rounded, size: 18),
+                        ),
+                        label: const ExcludeSemantics(
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              'ADD TO CART',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w900,
+                                letterSpacing: 0.5,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
                   ),
                 ],
               ),
-            ),
+            ],
           ),
         ),
       ),

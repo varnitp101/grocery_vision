@@ -15,7 +15,10 @@ class _LoginSuccessScreenState extends ConsumerState<LoginSuccessScreen> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      ref.read(ttsServiceProvider).speak('Login successful. Welcome back to Grocery Eye.');
+      ref.read(ttsServiceProvider).speak(
+            'Login successful. Welcome back to Grocery Eye.',
+            isAutoScreenSummary: true,
+          );
     });
   }
 
@@ -32,51 +35,58 @@ class _LoginSuccessScreenState extends ConsumerState<LoginSuccessScreen> {
           children: [
             Expanded(
               child: Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      width: 128,
-                      height: 128,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        border: Border.all(color: primaryColor, width: 6),
-                        boxShadow: [
-                          BoxShadow(
-                            color: primaryColor.withValues(alpha: 0.2),
-                            blurRadius: 20,
-                            spreadRadius: 5,
+                child: Semantics(
+                  header: true,
+                  container: true,
+                  label: 'Login Successful. Welcome back to Grocery Eye.',
+                  child: ExcludeSemantics(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 128,
+                          height: 128,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            border: Border.all(color: primaryColor, width: 6),
+                            boxShadow: [
+                              BoxShadow(
+                                color: primaryColor.withValues(alpha: 0.2),
+                                blurRadius: 20,
+                                spreadRadius: 5,
+                              ),
+                            ],
                           ),
-                        ],
-                      ),
-                      child: const Center(
-                        child: Icon(Icons.check, color: Colors.white, size: 64),
-                      ),
-                    ),
-                    const SizedBox(height: 48),
+                          child: const Center(
+                            child: Icon(Icons.check, color: Colors.white, size: 64),
+                          ),
+                        ),
+                        const SizedBox(height: 48),
 
-                    const Text(
-                      'LOGIN\nSUCCESSFUL',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 40,
-                        fontWeight: FontWeight.bold,
-                        height: 1.0,
-                      ),
+                        const Text(
+                          'LOGIN\nSUCCESSFUL',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 40,
+                            fontWeight: FontWeight.bold,
+                            height: 1.0,
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        const Text(
+                          'Welcome back to\nGrocery Eye.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: Colors.white54,
+                            fontSize: 20,
+                            fontWeight: FontWeight.w500,
+                            height: 1.5,
+                          ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 16),
-                    const Text(
-                      'Welcome back to\nGrocery Eye.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: Colors.white54,
-                        fontSize: 20,
-                        fontWeight: FontWeight.w500,
-                        height: 1.5,
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
               ),
             ),
@@ -99,8 +109,9 @@ class _LoginSuccessScreenState extends ConsumerState<LoginSuccessScreen> {
                   height: 96,
                   child: ElevatedButton(
                     onPressed: () {
-                      Navigator.of(context).pushReplacement(
+                      Navigator.of(context).pushAndRemoveUntil(
                         MaterialPageRoute(builder: (_) => const DashboardScreen()),
+                        (route) => false,
                       );
                     },
                     style: ElevatedButton.styleFrom(

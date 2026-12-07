@@ -23,6 +23,7 @@ class _MallSelectorGateViewState extends ConsumerState<MallSelectorGateView> {
       ref.read(ttsServiceProvider).speak(
             'Select your mall: DMart, Reliance Smart Bazaar, or Others to continue.',
             priority: TtsPriority.immediate,
+            isAutoScreenSummary: true,
           );
     });
   }
@@ -105,14 +106,17 @@ class _MallSelectorGateViewState extends ConsumerState<MallSelectorGateView> {
               const SizedBox(height: 28),
 
               // Title Header
-              const Text(
-                'SELECT YOUR MALL',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 32,
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: -0.5,
-                  height: 1.15,
+              Semantics(
+                header: true,
+                child: const Text(
+                  'SELECT YOUR MALL',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 32,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: -0.5,
+                    height: 1.15,
+                  ),
                 ),
               ),
               const SizedBox(height: 8),
@@ -280,9 +284,11 @@ class _MallSelectorGateViewState extends ConsumerState<MallSelectorGateView> {
     return Semantics(
       button: true,
       label: 'Select $name. $tagline',
+      onTap: onTap,
       child: GestureDetector(
         onTap: onTap,
-        child: Container(
+        child: ExcludeSemantics(
+          child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
           decoration: BoxDecoration(
             color: const Color(0xFF0F2042),
@@ -381,6 +387,7 @@ class _MallSelectorGateViewState extends ConsumerState<MallSelectorGateView> {
             ],
           ),
         ),
+      ),
       ),
     );
   }

@@ -27,28 +27,41 @@ class HistoryScreen extends ConsumerWidget {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  const Text(
-                    'Scan\nHistory',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 28,
-                      fontWeight: FontWeight.bold,
-                      height: 1.15,
-                      letterSpacing: -0.5,
+                  Semantics(
+                    header: true,
+                    label: 'Scan History',
+                    child: const ExcludeSemantics(
+                      child: Text(
+                        'Scan\nHistory',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 28,
+                          fontWeight: FontWeight.bold,
+                          height: 1.15,
+                          letterSpacing: -0.5,
+                        ),
+                      ),
                     ),
                   ),
 
-                  GestureDetector(
+                  Semantics(
+                    button: true,
+                    label: 'Refresh scan history',
                     onTap: () => ref.invalidate(historyProvider),
-                    child: Container(
-                      height: 48,
-                      width: 48,
-                      decoration: BoxDecoration(
-                        color: Colors.white.withAlpha(8),
-                        shape: BoxShape.circle,
-                        border: Border.all(color: Colors.white.withAlpha(40)),
+                    child: GestureDetector(
+                      onTap: () => ref.invalidate(historyProvider),
+                      child: ExcludeSemantics(
+                        child: Container(
+                          height: 48,
+                          width: 48,
+                          decoration: BoxDecoration(
+                            color: Colors.white.withAlpha(8),
+                            shape: BoxShape.circle,
+                            border: Border.all(color: Colors.white.withAlpha(40)),
+                          ),
+                          child: const Icon(Icons.refresh_rounded, color: AppTheme.primaryAmber, size: 24),
+                        ),
                       ),
-                      child: const Icon(Icons.refresh_rounded, color: AppTheme.primaryAmber, size: 24),
                     ),
                   ),
                 ],
@@ -171,18 +184,24 @@ class _HistoryCard extends StatelessWidget {
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(16),
-          onTap: () {
-            Navigator.of(context).push(
-              MaterialPageRoute(
-                builder: (_) => ProductDetailsScreen(product: product),
-              ),
-            );
-          },
-          child: Container(
+      child: Semantics(
+        button: true,
+        label:
+            '${product.name}, by ${product.brand}. Category ${product.category}. Scanned $timeStr.',
+        hint: 'Double tap to open full product details',
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(16),
+            onTap: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => ProductDetailsScreen(product: product),
+                ),
+              );
+            },
+            child: ExcludeSemantics(
+              child: Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
               color: Colors.white.withAlpha(8),
@@ -278,6 +297,8 @@ class _HistoryCard extends StatelessWidget {
                   size: 24,
                 ),
               ],
+            ),
+          ),
             ),
           ),
         ),

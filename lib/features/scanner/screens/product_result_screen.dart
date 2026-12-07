@@ -31,12 +31,12 @@ class _ProductResultScreenState extends ConsumerState<ProductResultScreen> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
-        _announceResult();
+        _announceResult(userInitiated: false);
       }
     });
   }
 
-  Future<void> _announceResult() async {
+  Future<void> _announceResult({bool userInitiated = true}) async {
     if (!mounted) return;
     final tts = ref.read(ttsServiceProvider);
     final activeMall = ref.read(mallProvider).displayName;
@@ -57,7 +57,11 @@ class _ProductResultScreenState extends ConsumerState<ProductResultScreen> {
         'Add to cart, details, similar products in $activeMall, repeat info, and scan next options available.';
 
     if (!mounted) return;
-    await tts.speak(announcement, priority: TtsPriority.immediate);
+    await tts.speak(
+      announcement,
+      priority: TtsPriority.immediate,
+      isAutoScreenSummary: !userInitiated,
+    );
   }
 
   @override
@@ -102,43 +106,48 @@ class _ProductResultScreenState extends ConsumerState<ProductResultScreen> {
                     Semantics(
                       label: 'Close result and return to scanner',
                       button: true,
+                      onTap: () {
+                        ref.read(ttsServiceProvider).stop();
+                        if (Navigator.of(context).canPop()) {
+                          Navigator.of(context).pop();
+                        }
+                      },
                       child: GestureDetector(
                         onTap: () {
                           ref.read(ttsServiceProvider).stop();
-                          Navigator.of(context).pop();
+                          if (Navigator.of(context).canPop()) {
+                            Navigator.of(context).pop();
+                          }
                         },
-                        child: Container(
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(
-                            color: navyCard,
-                            shape: BoxShape.circle,
-                            border: Border.all(color: Colors.white.withAlpha(25)),
+                        child: ExcludeSemantics(
+                          child: Container(
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color: navyCard,
+                              shape: BoxShape.circle,
+                              border: Border.all(color: Colors.white.withAlpha(25)),
+                            ),
+                            child: const Icon(Icons.close_rounded, color: Colors.white, size: 24),
                           ),
-                          child: const Icon(Icons.close_rounded, color: Colors.white, size: 24),
                         ),
                       ),
                     ),
                     Semantics(
                       label: 'View Scan History',
                       button: true,
+                      onTap: () => DashboardNavigation.switchToTab(ref, 1),
                       child: GestureDetector(
-                        onTap: () {
-                          ref.read(ttsServiceProvider).stop();
-                          Navigator.of(context).pushAndRemoveUntil(
-                            MaterialPageRoute(
-                              builder: (_) => const DashboardScreen(initialIndex: 1),
+                        onTap: () => DashboardNavigation.switchToTab(ref, 1),
+                        child: ExcludeSemantics(
+                          child: Container(
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color: navyCard,
+                              shape: BoxShape.circle,
+                              border: Border.all(color: Colors.white.withAlpha(25)),
                             ),
-                            (route) => false,
-                          );
-                        },
-                        child: Container(
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(
-                            color: navyCard,
-                            shape: BoxShape.circle,
-                            border: Border.all(color: Colors.white.withAlpha(25)),
+                            child: const Icon(Icons.history_rounded, color: Colors.white, size: 24),
                           ),
-                          child: const Icon(Icons.history_rounded, color: Colors.white, size: 24),
                         ),
                       ),
                     ),
@@ -147,22 +156,33 @@ class _ProductResultScreenState extends ConsumerState<ProductResultScreen> {
               ),
               const SizedBox(height: 16),
 
-              // Product Info Card
+              // Product Info Card (merged into a single coherent TalkBack summary card)
               Expanded(
-                child: Container(
-                  width: double.infinity,
-                  decoration: BoxDecoration(
-                    color: navyCard,
-                    borderRadius: BorderRadius.circular(24),
-                    border: Border.all(color: Colors.white.withAlpha(12)),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withAlpha(50),
-                        blurRadius: 20,
-                        offset: const Offset(0, 10),
+                child: Semantics(
+                  container: true,
+                  header: true,
+                  label:
+                      '${widget.product.name}, by ${widget.product.brand}. '
+                      'Price ${mallPrice.isNotEmpty ? mallPrice : widget.product.displayPrice} in $activeMallName'
+                      '${exactCatalogItem != null && exactCatalogItem.mrp > 0 ? ", MRP ${exactCatalogItem.formattedMrp}" : ""}. '
+                      'Category: ${widget.product.category}'
+                      '${widget.product.size != null && widget.product.size!.isNotEmpty ? ", Size: ${widget.product.size}" : ""}. '
+                      '${isBarcode ? "Barcode verified." : widget.product.source == "mall_catalog" ? "$activeMallName catalog item." : "AI visual search."}',
+                  child: ExcludeSemantics(
+                    child: Container(
+                      width: double.infinity,
+                      decoration: BoxDecoration(
+                        color: navyCard,
+                        borderRadius: BorderRadius.circular(24),
+                        border: Border.all(color: Colors.white.withAlpha(12)),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withAlpha(50),
+                            blurRadius: 20,
+                            offset: const Offset(0, 10),
+                          ),
+                        ],
                       ),
-                    ],
-                  ),
                   child: Stack(
                     children: [
                       Column(
@@ -411,6 +431,8 @@ class _ProductResultScreenState extends ConsumerState<ProductResultScreen> {
                     ],
                   ),
                 ),
+                  ),
+                ),
               ),
               const SizedBox(height: 16),
 
@@ -430,7 +452,7 @@ class _ProductResultScreenState extends ConsumerState<ProductResultScreen> {
                             ref.read(ttsServiceProvider).stop();
                             final calibrated = catalogService.calibrateProductWithCsv(widget.product, activeMallName);
                             ref.read(cartProvider.notifier).addProduct(calibrated);
-                            Navigator.of(context).pushReplacement(
+                            Navigator.of(context).push<void>(
                               MaterialPageRoute(
                                 builder: (_) => AddedToCartScreen(product: calibrated),
                               ),
@@ -468,9 +490,25 @@ class _ProductResultScreenState extends ConsumerState<ProductResultScreen> {
                     label: widget.product.source == 'mall_catalog'
                         ? 'Back to similar products list in $activeMallName'
                         : similarCount > 0
-                            ? 'Suggest similar $category in $activeMallName ($similarCount options available)'
+                            ? 'Suggest similar $category in $activeMallName, $similarCount options available'
                             : 'No other $category currently in $activeMallName',
                     button: true,
+                    onTap: () {
+                      ref.read(ttsServiceProvider).stop();
+                      if (widget.product.source == 'mall_catalog') {
+                        if (Navigator.of(context).canPop()) {
+                          Navigator.of(context).pop();
+                        }
+                      } else {
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => SimilarProductsScreen(
+                              scannedProduct: widget.product,
+                            ),
+                          ),
+                        );
+                      }
+                    },
                     child: GestureDetector(
                       behavior: HitTestBehavior.opaque,
                       onTap: () {
@@ -487,7 +525,8 @@ class _ProductResultScreenState extends ConsumerState<ProductResultScreen> {
                           );
                         }
                       },
-                      child: Container(
+                      child: ExcludeSemantics(
+                        child: Container(
                         width: double.infinity,
                         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                         decoration: BoxDecoration(
@@ -598,6 +637,7 @@ class _ProductResultScreenState extends ConsumerState<ProductResultScreen> {
                           ],
                         ),
                       ),
+                      ),
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -605,12 +645,12 @@ class _ProductResultScreenState extends ConsumerState<ProductResultScreen> {
                     children: [
                       Expanded(
                         child: _ActionCard(
-                          label: 'Repeat',
+                          label: 'Repeat Summary',
                           icon: Icons.volume_up_rounded,
                           iconColor: Colors.white.withAlpha(230),
                           bgColor: Colors.white.withAlpha(20),
                           borderColor: Colors.white.withAlpha(25),
-                          onTap: _announceResult,
+                          onTap: () => _announceResult(userInitiated: true),
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -624,7 +664,9 @@ class _ProductResultScreenState extends ConsumerState<ProductResultScreen> {
                           borderColor: primaryAmber,
                           onTap: () {
                             ref.read(ttsServiceProvider).stop();
-                            Navigator.of(context).pop();
+                            if (Navigator.of(context).canPop()) {
+                              Navigator.of(context).pop();
+                            }
                           },
                         ),
                       ),
@@ -678,30 +720,33 @@ class _ActionCard extends StatelessWidget {
     return Semantics(
       label: label,
       button: true,
+      onTap: onTap,
       child: GestureDetector(
         onTap: onTap,
-        child: Container(
-          height: 80,
-          decoration: BoxDecoration(
-            color: bgColor,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: borderColor),
-          ),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(icon, color: iconColor, size: 28),
-              const SizedBox(height: 4),
-              Text(
-                label.toUpperCase(),
-                style: TextStyle(
-                  color: labelColor,
-                  fontSize: 12,
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: 1.5,
+        child: ExcludeSemantics(
+          child: Container(
+            height: 80,
+            decoration: BoxDecoration(
+              color: bgColor,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: borderColor),
+            ),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(icon, color: iconColor, size: 28),
+                const SizedBox(height: 4),
+                Text(
+                  label.toUpperCase(),
+                  style: TextStyle(
+                    color: labelColor,
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                    letterSpacing: 1.5,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

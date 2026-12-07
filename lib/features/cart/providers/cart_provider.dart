@@ -56,6 +56,10 @@ class CartNotifier extends StateNotifier<List<CartItem>> {
     return state.fold(0, (sum, item) => sum + item.quantity);
   }
 
+  void clearLocalState() {
+    state = [];
+  }
+
 
   Future<void> _syncToFirestore() async {
     try {

@@ -16,7 +16,6 @@ import '../../../services/yolo_service.dart';
 import '../../../services/mall_catalog_service.dart';
 import '../../dashboard/providers/mall_provider.dart';
 import '../../../utils/image_converter.dart';
-import 'package:path_provider/path_provider.dart';
 
 enum ScanPhase {
   idle,
@@ -90,11 +89,17 @@ class ScannerControllerNotifier extends StateNotifier<ScannerState> {
   bool _isBusy = false;
   bool _isStreaming = false;
   bool _isProcessingFrame = false;
+  int _streamGeneration = 0;
   DateTime _lastFrameInferenceTime = DateTime.fromMillisecondsSinceEpoch(0);
   static const int inferenceThrottleMs = 150;
 
   Timer? _silenceTimer;
-  Completer<Uint8List>? _frameCaptureCompleter;
+  Completer<CameraImage>? _frameCaptureCompleter;
+
+  /// Set when the scanner screen is left. Blocks every async path (camera
+  /// re-creation, stream restart, silence reminders) from reviving the camera.
+  bool _isShutDown = false;
+  int _session = 0;
 
   YoloService get _yolo => _ref.read(yoloServiceProvider);
   BarcodeService get _barcode => _ref.read(barcodeServiceProvider);
@@ -104,12 +109,21 @@ class ScannerControllerNotifier extends StateNotifier<ScannerState> {
   LocalHistoryService get _localHistory => _ref.read(localHistoryServiceProvider);
 
   Future<void> initializeCamera({bool forceRecreate = false}) async {
+    if (!forceRecreate) {
+      // Fresh request from a newly opened ScannerScreen.
+      _isShutDown = false;
+    } else if (_isShutDown) {
+      return;
+    }
+    final int session = ++_session;
+    bool isStale() => !mounted || _isShutDown || session != _session;
+
     if (!forceRecreate &&
         state.isInitialized &&
         state.controller != null &&
         state.controller!.value.isInitialized) {
       await _startLiveStream();
-      _startSilenceChecker();
+      if (!isStale()) _startSilenceChecker();
       return;
     }
 
@@ -126,9 +140,11 @@ class ScannerControllerNotifier extends StateNotifier<ScannerState> {
     try {
       await _yolo.initialize();
       await _barcodeRepo.initialize();
+      if (isStale()) return;
 
       if (_cameraDescription == null) {
         final cameras = await availableCameras();
+        if (isStale()) return;
         if (cameras.isEmpty) {
           state = state.copyWith(statusMessage: 'No cameras found');
           return;
@@ -141,18 +157,31 @@ class ScannerControllerNotifier extends StateNotifier<ScannerState> {
 
       final controller = CameraController(
         _cameraDescription!,
-        ResolutionPreset.medium,
+        ResolutionPreset.high,
         enableAudio: false,
         imageFormatGroup: Platform.isAndroid ? ImageFormatGroup.yuv420 : ImageFormatGroup.bgra8888,
       );
 
       await controller.initialize();
+      if (isStale()) {
+        // User left while the camera was opening: release it immediately.
+        try {
+          await controller.dispose();
+        } catch (_) {}
+        return;
+      }
       try {
         await controller.setFocusMode(FocusMode.auto);
       } catch (_) {}
       try {
         await controller.setExposureMode(ExposureMode.auto);
       } catch (_) {}
+      if (isStale()) {
+        try {
+          await controller.dispose();
+        } catch (_) {}
+        return;
+      }
 
       state = state.copyWith(
         controller: controller,
@@ -162,9 +191,10 @@ class ScannerControllerNotifier extends StateNotifier<ScannerState> {
       );
 
       await _startLiveStream();
-      _startSilenceChecker();
+      if (!isStale()) _startSilenceChecker();
     } catch (e, stack) {
       debugPrint('initializeCamera error: $e\n$stack');
+      if (!mounted) return;
       state = state.copyWith(
         isInitialized: false,
         statusMessage: 'Camera error — reopen scanner',
@@ -173,9 +203,10 @@ class ScannerControllerNotifier extends StateNotifier<ScannerState> {
   }
 
   void _startSilenceChecker() {
+    if (_isShutDown) return;
     _silenceTimer?.cancel();
     _silenceTimer = Timer.periodic(const Duration(seconds: 4), (timer) {
-      if (!mounted) {
+      if (!mounted || _isShutDown) {
         timer.cancel();
         return;
       }
@@ -191,6 +222,8 @@ class ScannerControllerNotifier extends StateNotifier<ScannerState> {
   }
 
   Future<void> _startLiveStream() async {
+    if (_isShutDown) return;
+    final int gen = ++_streamGeneration;
     final ctrl = state.controller;
     if (ctrl == null || !ctrl.value.isInitialized) {
       debugPrint('_startLiveStream: controller not initialized, skipping');
@@ -206,10 +239,14 @@ class ScannerControllerNotifier extends StateNotifier<ScannerState> {
         } catch (_) {}
       }
 
+      if (!mounted || gen != _streamGeneration) return;
+
       // Try to resume preview if paused by Android ImageCapture
       try {
         await ctrl.resumePreview();
       } catch (_) {}
+
+      if (!mounted || gen != _streamGeneration) return;
 
       _isStreaming = true;
       _isProcessingFrame = false;
@@ -217,10 +254,18 @@ class ScannerControllerNotifier extends StateNotifier<ScannerState> {
       await ctrl.startImageStream((CameraImage image) {
         _onFrameReceived(image);
       });
+      if (!mounted || gen != _streamGeneration) {
+        _isStreaming = false;
+        try {
+          await ctrl.stopImageStream();
+        } catch (_) {}
+        return;
+      }
       debugPrint('Camera image stream started successfully!');
     } catch (e, stack) {
       debugPrint('ERROR in startImageStream: $e\n$stack');
       _isStreaming = false;
+      if (!mounted || _isShutDown || gen != _streamGeneration) return;
       // If startImageStream failed (e.g. surface lost), recreate camera cleanly
       debugPrint('Recreating camera to restore live video feed...');
       await initializeCamera(forceRecreate: true);
@@ -228,6 +273,7 @@ class ScannerControllerNotifier extends StateNotifier<ScannerState> {
   }
 
   Future<void> _stopLiveStream() async {
+    _streamGeneration++;
     _isStreaming = false;
     final ctrl = state.controller;
     if (ctrl != null && ctrl.value.isInitialized) {
@@ -246,23 +292,13 @@ class ScannerControllerNotifier extends StateNotifier<ScannerState> {
   void _onFrameReceived(CameraImage image) async {
     final sensorOrientation = _cameraDescription?.sensorOrientation ?? 90;
 
-    // Check if an instant frame capture was requested (via double tap)
+    // Instant zero-copy frame handoff when double-tap capture is requested
     if (_frameCaptureCompleter != null && !_frameCaptureCompleter!.isCompleted) {
-      try {
-        final jpeg = ImageConverter.convertCameraImageToJpeg(
-          image,
-          sensorOrientation: sensorOrientation,
-        );
-        if (jpeg != null) {
-          _frameCaptureCompleter!.complete(jpeg);
-        }
-      } catch (e) {
-        debugPrint('Error converting live frame: $e');
-      }
+      _frameCaptureCompleter!.complete(image);
     }
 
     // Drop frame immediately if previous inference is still active
-    if (_isProcessingFrame || state.phase != ScanPhase.idle || !_isStreaming) return;
+    if (_isShutDown || _isProcessingFrame || state.phase != ScanPhase.idle || !_isStreaming) return;
 
     final now = DateTime.now();
     if (now.difference(_lastFrameInferenceTime).inMilliseconds < inferenceThrottleMs) {
@@ -278,7 +314,7 @@ class ScannerControllerNotifier extends StateNotifier<ScannerState> {
         confidenceThreshold: 0.25,
       );
 
-      if (!mounted || state.phase != ScanPhase.idle) {
+      if (!mounted || _isShutDown || state.phase != ScanPhase.idle) {
         _isProcessingFrame = false;
         return;
       }
@@ -310,8 +346,47 @@ class ScannerControllerNotifier extends StateNotifier<ScannerState> {
     }
   }
 
+  /// Fully stops the scanner when the user leaves the scanner screen:
+  /// cancels reminders, stops the image stream, silences speech and releases
+  /// the camera so nothing keeps running behind the Home screen.
+  Future<void> shutdown() async {
+    if (_isShutDown) return;
+    _isShutDown = true;
+    _session++;
+    _streamGeneration++;
+    _isStreaming = false;
+    _isProcessingFrame = false;
+    _isBusy = false;
+    _silenceTimer?.cancel();
+    _silenceTimer = null;
+    if (_frameCaptureCompleter != null && !_frameCaptureCompleter!.isCompleted) {
+      _frameCaptureCompleter!.completeError(StateError('Scanner closed'));
+    }
+    _frameCaptureCompleter = null;
+    _tts.stop();
+    _yolo.resetStability();
+
+    final ctrl = state.controller;
+    if (mounted) {
+      // Detach the controller from the UI first so CameraPreview never
+      // renders a disposed controller during the exit transition.
+      state = ScannerState();
+    }
+    if (ctrl != null) {
+      try {
+        if (ctrl.value.isInitialized && ctrl.value.isStreamingImages) {
+          await ctrl.stopImageStream();
+        }
+      } catch (_) {}
+      try {
+        await ctrl.dispose();
+      } catch (_) {}
+    }
+  }
+
   /// Resume scanning when screen becomes active
   void resumeScanning() {
+    if (_isShutDown) return;
     if (state.phase == ScanPhase.idle && state.isInitialized) {
       _startLiveStream();
       _startSilenceChecker();
@@ -328,44 +403,80 @@ class ScannerControllerNotifier extends StateNotifier<ScannerState> {
       await _tts.speak('Checking product...', priority: TtsPriority.immediate);
 
       state = state.copyWith(
-        phase: ScanPhase.capturing,
-        statusMessage: 'CHECKING PRODUCT...',
+        phase: ScanPhase.barcodeProcessing,
+        statusMessage: 'SCANNING BARCODE...',
         detections: [],
         clearProduct: true,
-        captureProgress: 0.2,
+        captureProgress: 0.4,
       );
+
+      final sensorOrientation = _cameraDescription?.sensorOrientation ?? 90;
+      CameraImage? lastFrame;
+      String? barcodeValue;
+
+      // Ultra-fast 2-frame direct NV21 scan (~30ms per frame, zero JPEG overhead):
+      // resolves immediately if a barcode is in view, or reaches the OCR choice screen
+      // in ~150-250ms when no barcode is present.
+      for (int attempt = 0; attempt < 2; attempt++) {
+        if (_isShutDown) return;
+        if (attempt > 0) {
+          await Future.delayed(const Duration(milliseconds: 80));
+        }
+
+        CameraImage? rawFrame;
+        _frameCaptureCompleter = Completer<CameraImage>();
+        try {
+          rawFrame = await _frameCaptureCompleter!.future.timeout(
+            const Duration(milliseconds: 250),
+          );
+        } catch (_) {
+          debugPrint('Live CameraImage capture attempt ${attempt + 1} timed out');
+        } finally {
+          _frameCaptureCompleter = null;
+        }
+
+        if (rawFrame == null) continue;
+        lastFrame = rawFrame;
+
+        barcodeValue = await _barcode.scanCameraImage(
+          rawFrame,
+          sensorOrientation: sensorOrientation,
+        );
+        debugPrint(
+          'MLKit fast NV21 attempt ${attempt + 1}/2 detected: "$barcodeValue"',
+        );
+        if (barcodeValue != null && barcodeValue.isNotEmpty) {
+          break;
+        }
+      }
 
       Uint8List? bytes;
       String? imagePath;
 
-      // 1. Instant crash-free capture from live camera stream (no hardware session reconfigure)
-      _frameCaptureCompleter = Completer<Uint8List>();
-      try {
-        bytes = await _frameCaptureCompleter!.future.timeout(const Duration(milliseconds: 600));
-      } catch (_) {
-        debugPrint('Live frame capture timed out, attempting fallback...');
-      } finally {
-        _frameCaptureCompleter = null;
-      }
+      // User left the scanner mid-capture: abandon this scan silently.
+      if (_isShutDown || !mounted) return;
 
-      if (bytes != null && bytes.isNotEmpty) {
-        final tempDir = await getTemporaryDirectory();
-        final file = File('${tempDir.path}/scan_${DateTime.now().millisecondsSinceEpoch}.jpg');
-        await file.writeAsBytes(bytes, flush: true);
-        imagePath = file.path;
+      if (lastFrame != null) {
+        // Encode a single JPEG in a background isolate for OCR / result preview
+        bytes = await ImageConverter.convertCameraImageToJpegAsync(
+          lastFrame,
+          sensorOrientation: sensorOrientation,
+        );
       } else {
-        // Fallback: take picture via controller if live stream was inactive
+        // Fallback: take picture via controller only if live stream was inactive
         final ctrl = state.controller;
         if (ctrl != null && ctrl.value.isInitialized) {
           await pauseScanning();
-          await Future.delayed(const Duration(milliseconds: 150));
+          await Future.delayed(const Duration(milliseconds: 100));
           final XFile photo = await ctrl.takePicture();
           bytes = await photo.readAsBytes();
           imagePath = photo.path;
+          barcodeValue = await _barcode.scanImage(imagePath);
+          debugPrint('MLKit Barcode fallback photo detected: "$barcodeValue"');
         }
       }
 
-      if (bytes == null || imagePath == null) {
+      if (bytes == null || bytes.isEmpty) {
         state = state.copyWith(
           phase: ScanPhase.error,
           statusMessage: 'CAMERA CAPTURE ERROR',
@@ -375,15 +486,10 @@ class ScannerControllerNotifier extends StateNotifier<ScannerState> {
       }
 
       state = state.copyWith(
-        phase: ScanPhase.barcodeProcessing,
-        statusMessage: 'SCANNING BARCODE...',
         capturedImageBytes: bytes,
         capturedImagePath: imagePath,
-        captureProgress: 0.5,
+        captureProgress: 0.6,
       );
-
-      final barcodeValue = await _barcode.scanImage(imagePath);
-      debugPrint('MLKit Barcode value detected: "$barcodeValue"');
 
       if (barcodeValue != null && barcodeValue.isNotEmpty) {
         final product = await _barcodeRepo.getProductByBarcode(barcodeValue);
@@ -491,10 +597,15 @@ class ScannerControllerNotifier extends StateNotifier<ScannerState> {
         : '';
 
     final summary = '${calibratedProduct.name} $brandSpeech $priceSpeech Double tap Add to Cart or Scan Another.';
-    await _tts.speak(summary, priority: TtsPriority.immediate);
+    await _tts.speak(
+      summary,
+      priority: TtsPriority.immediate,
+      isAutoScreenSummary: true,
+    );
   }
 
   Future<void> resetScanner() async {
+    if (_isShutDown || !mounted) return;
     _isBusy = false;
     _isProcessingFrame = false;
     _yolo.resetStability();
@@ -535,6 +646,8 @@ class ScannerControllerNotifier extends StateNotifier<ScannerState> {
 
   @override
   void dispose() {
+    _isShutDown = true;
+    _session++;
     _silenceTimer?.cancel();
     _silenceTimer = null;
     _isStreaming = false;

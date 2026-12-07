@@ -22,19 +22,17 @@ class ProductDetailsScreen extends ConsumerStatefulWidget {
 }
 
 class _ProductDetailsScreenState extends ConsumerState<ProductDetailsScreen> {
-  final TtsService _tts = TtsService();
-
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
-        _announceDetails();
+        _announceDetails(userInitiated: false);
       }
     });
   }
 
-  Future<void> _announceDetails() async {
+  Future<void> _announceDetails({bool userInitiated = true}) async {
     if (!mounted) return;
     final activeMall = ref.read(mallProvider).displayName;
     final catalogService = ref.read(mallCatalogServiceProvider);
@@ -52,16 +50,20 @@ class _ProductDetailsScreenState extends ConsumerState<ProductDetailsScreen> {
         '${widget.product.shelfLife != null ? "Shelf life: ${widget.product.shelfLife}. " : ""}'
         '${widget.product.usageInstructions != null ? "Usage: ${widget.product.usageInstructions}. " : ""}'
         '${widget.product.isFood && widget.product.allergens.isNotEmpty ? "Contains allergens: ${widget.product.allergens.join(', ')}. " : ""}'
-        '${widget.product.isFood ? "Ingredients: ${widget.product.ingredients}." : ""}'
+        '${widget.product.isFood ? "Ingredients: ${widget.product.ingredients}. " : ""}'
         'Explore $similarCount other $category inside $activeMall using the similar products button.';
     if (!mounted) return;
-    await _tts.speak(announcement, priority: TtsPriority.immediate);
+    await ref.read(ttsServiceProvider).speak(
+          announcement,
+          priority: TtsPriority.immediate,
+          isAutoScreenSummary: !userInitiated,
+        );
   }
 
   @override
   void dispose() {
     try {
-      _tts.stop();
+      ref.read(ttsServiceProvider).stop();
     } catch (_) {}
     super.dispose();
   }
@@ -101,32 +103,44 @@ class _ProductDetailsScreenState extends ConsumerState<ProductDetailsScreen> {
                     children: [
                       Semantics(
                         button: true,
-                        label: 'Back',
+                        label: 'Back to previous screen',
+                        onTap: () {
+                          ref.read(ttsServiceProvider).stop();
+                          if (Navigator.of(context).canPop()) {
+                            Navigator.of(context).pop();
+                          }
+                        },
                         child: GestureDetector(
                           onTap: () {
-                            _tts.stop();
-                            Navigator.of(context).pop();
+                            ref.read(ttsServiceProvider).stop();
+                            if (Navigator.of(context).canPop()) {
+                              Navigator.of(context).pop();
+                            }
                           },
-                          child: Container(
-                            padding: const EdgeInsets.all(10),
-                            decoration: BoxDecoration(
-                              color: surfaceNavy,
-                              shape: BoxShape.circle,
-                              border: Border.all(color: Colors.white.withAlpha(25)),
+                          child: ExcludeSemantics(
+                            child: Container(
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(
+                                color: surfaceNavy,
+                                shape: BoxShape.circle,
+                                border: Border.all(color: Colors.white.withAlpha(25)),
+                              ),
+                              child: const Icon(Icons.arrow_back_rounded, color: Colors.white, size: 22),
                             ),
-                            child: const Icon(Icons.arrow_back_rounded, color: Colors.white, size: 22),
                           ),
                         ),
                       ),
                       Expanded(
-                        child: Text(
-                          widget.product.brand.toUpperCase(),
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            color: primaryAmber.withAlpha(200),
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                            letterSpacing: 2.0,
+                        child: ExcludeSemantics(
+                          child: Text(
+                            widget.product.brand.toUpperCase(),
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              color: primaryAmber.withAlpha(200),
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                              letterSpacing: 2.0,
+                            ),
                           ),
                         ),
                       ),
@@ -134,15 +148,21 @@ class _ProductDetailsScreenState extends ConsumerState<ProductDetailsScreen> {
                     ],
                   ),
                   const SizedBox(height: 8),
-                  Text(
-                    widget.product.name,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 28,
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: -0.5,
-                      height: 1.1,
+                  Semantics(
+                    header: true,
+                    label: '${widget.product.name}, by ${widget.product.brand}',
+                    child: ExcludeSemantics(
+                      child: Text(
+                        widget.product.name,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 28,
+                          fontWeight: FontWeight.bold,
+                          letterSpacing: -0.5,
+                          height: 1.1,
+                        ),
+                      ),
                     ),
                   ),
                 ],
@@ -176,34 +196,75 @@ class _ProductDetailsScreenState extends ConsumerState<ProductDetailsScreen> {
                   ],
 
 
-                  Semantics(
-                    label: 'Stop Summary',
-                    button: true,
-                    child: ElevatedButton(
-                      onPressed: () => _tts.stop(),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: primaryAmber,
-                        foregroundColor: bgNavy,
-                        padding: const EdgeInsets.symmetric(vertical: 20),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-                        elevation: 8,
-                      ),
-                      child: const Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(Icons.stop_circle_rounded, size: 36),
-                          SizedBox(width: 8),
-                          Text(
-                            'STOP SUMMARY',
-                            style: TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w900,
-                              letterSpacing: 2.0,
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Semantics(
+                          label: 'Read Full Product Summary',
+                          button: true,
+                          child: ElevatedButton(
+                            onPressed: () => _announceDetails(userInitiated: true),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: primaryAmber,
+                              foregroundColor: bgNavy,
+                              padding: const EdgeInsets.symmetric(vertical: 18),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                              elevation: 8,
+                            ),
+                            child: const ExcludeSemantics(
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Icon(Icons.volume_up_rounded, size: 28),
+                                  SizedBox(width: 8),
+                                  Text(
+                                    'READ SUMMARY',
+                                    style: TextStyle(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w900,
+                                      letterSpacing: 1.2,
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
-                        ],
+                        ),
                       ),
-                    ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Semantics(
+                          label: 'Stop Audio Summary',
+                          button: true,
+                          child: OutlinedButton(
+                            onPressed: () => ref.read(ttsServiceProvider).stop(),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: Colors.white,
+                              side: BorderSide(color: Colors.white.withAlpha(70), width: 1.5),
+                              padding: const EdgeInsets.symmetric(vertical: 18),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                            ),
+                            child: const ExcludeSemantics(
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Icon(Icons.stop_circle_rounded, size: 28, color: primaryAmber),
+                                  SizedBox(width: 8),
+                                  Text(
+                                    'STOP AUDIO',
+                                    style: TextStyle(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w900,
+                                      letterSpacing: 1.2,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                   const SizedBox(height: 24),
 
@@ -393,9 +454,11 @@ class _ProductDetailsScreenState extends ConsumerState<ProductDetailsScreen> {
                           button: true,
                           child: ElevatedButton.icon(
                             onPressed: () {
-                              _tts.stop();
+                              ref.read(ttsServiceProvider).stop();
                               if (widget.product.source == 'mall_catalog') {
-                                Navigator.of(context).pop();
+                                if (Navigator.of(context).canPop()) {
+                                  Navigator.of(context).pop();
+                                }
                               } else {
                                 Navigator.of(context).push(
                                   MaterialPageRoute(
@@ -446,33 +509,36 @@ class _ProductDetailsScreenState extends ConsumerState<ProductDetailsScreen> {
                   if (widget.product.isFood && widget.product.nutritionInfo.isNotEmpty) ...[
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 4.0),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        crossAxisAlignment: CrossAxisAlignment.baseline,
-                        textBaseline: TextBaseline.alphabetic,
-                        children: [
-                          const Text(
-                            'NUTRITION FACTS',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 18,
-                              fontWeight: FontWeight.bold,
-                              letterSpacing: 2.0,
-                            ),
-                          ),
-                          if (widget.product.servingSize != 'N/A' && widget.product.servingSize.isNotEmpty)
-                            Expanded(
-                              child: Text(
-                                widget.product.servingSize,
-                                textAlign: TextAlign.right,
-                                style: const TextStyle(
-                                  color: primaryAmber,
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.bold,
-                                ),
+                      child: Semantics(
+                        header: true,
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          crossAxisAlignment: CrossAxisAlignment.baseline,
+                          textBaseline: TextBaseline.alphabetic,
+                          children: [
+                            const Text(
+                              'NUTRITION FACTS',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 18,
+                                fontWeight: FontWeight.bold,
+                                letterSpacing: 2.0,
                               ),
                             ),
-                        ],
+                            if (widget.product.servingSize != 'N/A' && widget.product.servingSize.isNotEmpty)
+                              Expanded(
+                                child: Text(
+                                  widget.product.servingSize,
+                                  textAlign: TextAlign.right,
+                                  style: const TextStyle(
+                                    color: primaryAmber,
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
                       ),
                     ),
                     const SizedBox(height: 12),
@@ -492,35 +558,41 @@ class _ProductDetailsScreenState extends ConsumerState<ProductDetailsScreen> {
                         final alphas = [255, 128, 76, 204];
                         final alpha = alphas[index % alphas.length];
 
-                        return Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                          decoration: BoxDecoration(
-                            color: surfaceNavy.withAlpha(150),
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border(left: BorderSide(color: primaryAmber.withAlpha(alpha), width: 4)),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Text(
-                                key.toUpperCase(),
-                                style: const TextStyle(
-                                  color: Colors.white54,
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.bold,
-                                  letterSpacing: 1.0,
-                                ),
+                        return Semantics(
+                          container: true,
+                          label: '$key: $value',
+                          child: ExcludeSemantics(
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                              decoration: BoxDecoration(
+                                color: surfaceNavy.withAlpha(150),
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border(left: BorderSide(color: primaryAmber.withAlpha(alpha), width: 4)),
                               ),
-                              Text(
-                                value,
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 20,
-                                  fontWeight: FontWeight.bold,
-                                ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Text(
+                                    key.toUpperCase(),
+                                    style: const TextStyle(
+                                      color: Colors.white54,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.bold,
+                                      letterSpacing: 1.0,
+                                    ),
+                                  ),
+                                  Text(
+                                    value,
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 20,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                ],
                               ),
-                            ],
+                            ),
                           ),
                         );
                       },
@@ -530,15 +602,18 @@ class _ProductDetailsScreenState extends ConsumerState<ProductDetailsScreen> {
 
 
                   if (widget.product.ingredients != 'N/A' && widget.product.ingredients != 'Not available') ...[
-                    const Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 4.0),
-                      child: Text(
-                        'COMPOSITION / INGREDIENTS',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                          letterSpacing: 2.0,
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4.0),
+                      child: Semantics(
+                        header: true,
+                        child: const Text(
+                          'COMPOSITION / INGREDIENTS',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                            letterSpacing: 2.0,
+                          ),
                         ),
                       ),
                     ),
@@ -565,48 +640,53 @@ class _ProductDetailsScreenState extends ConsumerState<ProductDetailsScreen> {
 
 
                   if (widget.product.isFood && widget.product.allergens.isNotEmpty) ...[
-                    Container(
-                      padding: const EdgeInsets.all(24),
-                      decoration: BoxDecoration(
-                        color: surfaceNavy,
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: primaryAmber, width: 4),
-                        boxShadow: [
-                          BoxShadow(
-                            color: primaryAmber.withAlpha(25),
-                            blurRadius: 20,
+                    MergeSemantics(
+                      child: Semantics(
+                        header: true,
+                        child: Container(
+                          padding: const EdgeInsets.all(24),
+                          decoration: BoxDecoration(
+                            color: surfaceNavy,
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(color: primaryAmber, width: 4),
+                            boxShadow: [
+                              BoxShadow(
+                                color: primaryAmber.withAlpha(25),
+                                blurRadius: 20,
+                              ),
+                            ],
                           ),
-                        ],
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Row(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Icon(Icons.warning_rounded, color: primaryAmber, size: 36),
-                              SizedBox(width: 12),
+                              const Row(
+                                children: [
+                                  Icon(Icons.warning_rounded, color: primaryAmber, size: 36),
+                                  SizedBox(width: 12),
+                                  Text(
+                                    'ALLERGEN WARNING',
+                                    style: TextStyle(
+                                      color: primaryAmber,
+                                      fontSize: 20,
+                                      fontWeight: FontWeight.bold,
+                                      letterSpacing: 2.0,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 12),
                               Text(
-                                'ALLERGEN WARNING',
-                                style: TextStyle(
-                                  color: primaryAmber,
-                                  fontSize: 20,
-                                  fontWeight: FontWeight.bold,
-                                  letterSpacing: 2.0,
+                                'CONTAINS: ${widget.product.allergens.join(", ").toUpperCase()}',
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 28,
+                                  fontWeight: FontWeight.w900,
+                                  letterSpacing: 1.0,
                                 ),
                               ),
                             ],
                           ),
-                          const SizedBox(height: 12),
-                          Text(
-                            'CONTAINS: ${widget.product.allergens.join(", ").toUpperCase()}',
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 28,
-                              fontWeight: FontWeight.w900,
-                              letterSpacing: 1.0,
-                            ),
-                          ),
-                        ],
+                        ),
                       ),
                     ),
                     const SizedBox(height: 32),
@@ -691,9 +771,11 @@ class _ProductDetailsScreenState extends ConsumerState<ProductDetailsScreen> {
                     button: true,
                     child: ElevatedButton.icon(
                       onPressed: () {
-                        _tts.stop();
+                        ref.read(ttsServiceProvider).stop();
                         if (widget.product.source == 'mall_catalog') {
-                          Navigator.of(context).pop();
+                          if (Navigator.of(context).canPop()) {
+                            Navigator.of(context).pop();
+                          }
                         } else {
                           Navigator.of(context).push(
                             MaterialPageRoute(
@@ -740,8 +822,10 @@ class _ProductDetailsScreenState extends ConsumerState<ProductDetailsScreen> {
                     button: true,
                     child: OutlinedButton.icon(
                       onPressed: () {
-                        _tts.stop();
-                        Navigator.of(context).pop();
+                        ref.read(ttsServiceProvider).stop();
+                        if (Navigator.of(context).canPop()) {
+                          Navigator.of(context).pop();
+                        }
                       },
                       style: OutlinedButton.styleFrom(
                         foregroundColor: Colors.white,
@@ -789,48 +873,54 @@ class _StatCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: surfaceNavy,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.white.withAlpha(25)),
-      ),
-      child: Column(
-        children: [
-          Text(
-            label.toUpperCase(),
-            style: TextStyle(
-              color: primaryAmber.withAlpha(200),
-              fontSize: 12,
-              fontWeight: FontWeight.bold,
-              letterSpacing: 1.5,
-            ),
+    return Semantics(
+      container: true,
+      label: '$label: $value${subtext != null ? ", $subtext" : ""}',
+      child: ExcludeSemantics(
+        child: Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: surfaceNavy,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: Colors.white.withAlpha(25)),
           ),
-          const SizedBox(height: 4),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(
-              value,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 28,
-                fontWeight: FontWeight.bold,
+          child: Column(
+            children: [
+              Text(
+                label.toUpperCase(),
+                style: TextStyle(
+                  color: primaryAmber.withAlpha(200),
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                  letterSpacing: 1.5,
+                ),
               ),
-            ),
+              const SizedBox(height: 4),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  value,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 28,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+              if (subtext != null) ...[
+                const SizedBox(height: 2),
+                Text(
+                  "($subtext)",
+                  style: const TextStyle(
+                    color: Colors.white54,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ],
+            ],
           ),
-          if (subtext != null) ...[
-            const SizedBox(height: 2),
-            Text(
-              "($subtext)",
-              style: const TextStyle(
-                color: Colors.white54,
-                fontSize: 12,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-          ],
-        ],
+        ),
       ),
     );
   }

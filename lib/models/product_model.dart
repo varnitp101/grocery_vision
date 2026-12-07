@@ -1,3 +1,5 @@
+import 'package:cloud_firestore/cloud_firestore.dart' show Timestamp;
+
 class Product {
   final String id;
   final String name;
@@ -145,29 +147,51 @@ class Product {
     );
   }
 
+  static String _cap(String value, int maxLen) =>
+      value.length <= maxLen ? value : value.substring(0, maxLen);
+
+  static String? _capNullable(String? value, int maxLen) {
+    if (value == null) return null;
+    return value.length <= maxLen ? value : value.substring(0, maxLen);
+  }
+
   Map<String, dynamic> toFirestore() {
+    final boundedNutrition = <String, String>{};
+    for (final entry in nutritionInfo.entries.take(40)) {
+      final k = _cap(entry.key.trim(), 100);
+      if (k.isNotEmpty) {
+        boundedNutrition[k] = _cap(entry.value, 200);
+      }
+    }
+
+    final boundedAllergens = allergens
+        .take(40)
+        .map((a) => _cap(a, 100))
+        .where((a) => a.isNotEmpty)
+        .toList();
+
     return {
-      'id': id,
-      'name': name,
-      'brand': brand,
-      'category': category,
-      'imageUrl': imageUrl,
-      'calories': calories,
-      'servingSize': servingSize,
-      'nutritionInfo': nutritionInfo,
-      'ingredients': ingredients,
-      'allergens': allergens,
-      'size': size,
-      'price': price,
-      'mrp': mrp,
-      'barcode': barcode,
-      'source': source,
+      'id': _cap(id.isEmpty ? 'prod_${timestamp.millisecondsSinceEpoch}' : id, 150),
+      'name': _cap(name.isEmpty ? 'Unknown Product' : name, 300),
+      'brand': _cap(brand.isEmpty ? 'Unknown Brand' : brand, 200),
+      'category': _cap(category.isEmpty ? 'General' : category, 120),
+      'imageUrl': _cap(imageUrl, 2000),
+      'calories': calories < 0 ? 0 : calories,
+      'servingSize': _cap(servingSize, 150),
+      'nutritionInfo': boundedNutrition,
+      'ingredients': _cap(ingredients, 4000),
+      'allergens': boundedAllergens,
+      'size': _capNullable(size, 120),
+      'price': _capNullable(price, 60),
+      'mrp': (mrp != null && mrp! >= 0) ? mrp : null,
+      'barcode': _capNullable(barcode, 64),
+      'source': _cap(source, 32),
       'isFood': isFood,
-      'honestTake': honestTake,
-      'shelfLife': shelfLife,
-      'usageInstructions': usageInstructions,
-      'netQuantity': netQuantity,
-      'timestamp': timestamp.toIso8601String(),
+      'honestTake': _capNullable(honestTake, 2000),
+      'shelfLife': _capNullable(shelfLife, 200),
+      'usageInstructions': _capNullable(usageInstructions, 2000),
+      'netQuantity': _capNullable(netQuantity, 120),
+      'timestamp': Timestamp.fromDate(timestamp),
     };
   }
 
@@ -180,8 +204,11 @@ class Product {
     final allergens = rawAllergens.map((e) => e.toString()).toList();
 
     DateTime parsedTimestamp = DateTime.now();
-    if (json['timestamp'] is String) {
-      parsedTimestamp = DateTime.tryParse(json['timestamp'] as String) ?? DateTime.now();
+    final rawTs = json['timestamp'];
+    if (rawTs is Timestamp) {
+      parsedTimestamp = rawTs.toDate();
+    } else if (rawTs is String) {
+      parsedTimestamp = DateTime.tryParse(rawTs) ?? DateTime.now();
     }
 
     return Product(
@@ -209,7 +236,11 @@ class Product {
     );
   }
 
-  Map<String, dynamic> toMap() => toFirestore();
+  Map<String, dynamic> toMap() {
+    final map = toFirestore();
+    map['timestamp'] = timestamp.toIso8601String();
+    return map;
+  }
 
   factory Product.fromMap(Map<String, dynamic> map) => Product.fromFirestore(map);
 

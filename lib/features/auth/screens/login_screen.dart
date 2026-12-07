@@ -156,21 +156,26 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           ),
                         ),
                         const SizedBox(width: 16),
-                        const Text(
-                          'LOGIN',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 28,
-                            fontWeight: FontWeight.w900,
-                            letterSpacing: 2.0,
+                        Semantics(
+                          header: true,
+                          child: const Text(
+                            'LOGIN',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 28,
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: 2.0,
+                            ),
                           ),
                         ),
                       ],
                     ),
-                    Icon(
-                      Icons.shopping_bag_outlined,
-                      color: primaryColor.withValues(alpha: 0.4),
-                      size: 36,
+                    ExcludeSemantics(
+                      child: Icon(
+                        Icons.shopping_bag_outlined,
+                        color: primaryColor.withValues(alpha: 0.4),
+                        size: 36,
+                      ),
                     ),
                   ],
                 ),
@@ -211,6 +216,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       controller: _passwordController,
                       isSecure: _obscurePassword,
                       suffixIcon: IconButton(
+                        tooltip: _obscurePassword ? 'Show password' : 'Hide password',
                         icon: Icon(
                           _obscurePassword
                               ? Icons.visibility_off_outlined
@@ -309,7 +315,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   child: const Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(Icons.g_mobiledata, color: Colors.black, size: 44),
+                      ExcludeSemantics(
+                        child: Icon(Icons.g_mobiledata, color: Colors.black, size: 44),
+                      ),
                       SizedBox(width: 8),
                       Text(
                         'Sign in with Google',

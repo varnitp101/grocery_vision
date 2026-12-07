@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_tts/flutter_tts.dart';
+import '../../../services/tts_service.dart';
 import '../providers/settings_provider.dart';
 
 
@@ -37,19 +37,26 @@ class SettingsScreen extends ConsumerStatefulWidget {
 }
 
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
-  final FlutterTts _tts = FlutterTts();
+  late final TtsService _ttsService;
+
+  @override
+  void initState() {
+    super.initState();
+    _ttsService = ref.read(ttsServiceProvider);
+  }
 
   @override
   void dispose() {
-    _tts.stop();
+    _ttsService.stop();
     super.dispose();
   }
 
   Future<void> _testVoice() async {
-    final settings = ref.read(settingsProvider);
-    await _tts.setSpeechRate(settings.speechRate / 2.0);
-    await _tts.setPitch(settings.voicePitch + 0.5);
-    await _tts.speak('Hello! This is your voice assistant. All settings are configured.');
+    await _ttsService.speak(
+      'Hello! This is your voice assistant. All settings are configured.',
+      priority: TtsPriority.immediate,
+      forceCustomTts: true,
+    );
   }
 
   void _showResetDialog() {
@@ -91,15 +98,18 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
-              const Padding(
-                padding: EdgeInsets.fromLTRB(24, 20, 24, 12),
-                child: Text(
-                  'SELECT LANGUAGE',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
-                    letterSpacing: 2.0,
+              Padding(
+                padding: const EdgeInsets.fromLTRB(24, 20, 24, 12),
+                child: Semantics(
+                  header: true,
+                  child: const Text(
+                    'SELECT LANGUAGE',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                      letterSpacing: 2.0,
+                    ),
                   ),
                 ),
               ),
@@ -112,32 +122,40 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   itemBuilder: (context, index) {
                     final lang = _supportedLanguages[index];
                     final isSelected = settings.language == lang;
-                    return Material(
-                      color: Colors.transparent,
-                      child: InkWell(
-                        onTap: () {
-                          HapticFeedback.selectionClick();
-                          notifier.setLanguage(lang);
-                          Navigator.of(ctx).pop();
-                        },
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
-                          color: isSelected ? primaryAmber.withAlpha(20) : Colors.transparent,
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  lang,
-                                  style: TextStyle(
-                                    color: isSelected ? primaryAmber : Colors.white,
-                                    fontSize: 18,
-                                    fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                    return Semantics(
+                      button: true,
+                      selected: isSelected,
+                      label: lang,
+                      child: Material(
+                        color: Colors.transparent,
+                        child: InkWell(
+                          onTap: () {
+                            HapticFeedback.selectionClick();
+                            notifier.setLanguage(lang);
+                            _ttsService.announceForTalkBack('Language set to $lang');
+                            Navigator.of(ctx).pop();
+                          },
+                          child: ExcludeSemantics(
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+                              color: isSelected ? primaryAmber.withAlpha(20) : Colors.transparent,
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      lang,
+                                      style: TextStyle(
+                                        color: isSelected ? primaryAmber : Colors.white,
+                                        fontSize: 18,
+                                        fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                                      ),
+                                    ),
                                   ),
-                                ),
+                                  if (isSelected)
+                                    const Icon(Icons.check_circle_rounded, color: primaryAmber, size: 22),
+                                ],
                               ),
-                              if (isSelected)
-                                const Icon(Icons.check_circle_rounded, color: primaryAmber, size: 22),
-                            ],
+                            ),
                           ),
                         ),
                       ),
@@ -178,25 +196,30 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  const Text(
-                    'Accessibility\n& Voice',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 28,
-                      fontWeight: FontWeight.bold,
-                      height: 1.15,
-                      letterSpacing: -0.5,
+                  Semantics(
+                    header: true,
+                    child: const Text(
+                      'Accessibility\n& Voice',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 28,
+                        fontWeight: FontWeight.bold,
+                        height: 1.15,
+                        letterSpacing: -0.5,
+                      ),
                     ),
                   ),
-                  Container(
-                    height: 48,
-                    width: 48,
-                    decoration: BoxDecoration(
-                      color: Colors.white.withAlpha(8),
-                      shape: BoxShape.circle,
-                      border: Border.all(color: Colors.white.withAlpha(50)),
+                  ExcludeSemantics(
+                    child: Container(
+                      height: 48,
+                      width: 48,
+                      decoration: BoxDecoration(
+                        color: Colors.white.withAlpha(8),
+                        shape: BoxShape.circle,
+                        border: Border.all(color: Colors.white.withAlpha(50)),
+                      ),
+                      child: const Icon(Icons.graphic_eq_rounded, color: primaryAmber, size: 28),
                     ),
-                    child: const Icon(Icons.graphic_eq_rounded, color: primaryAmber, size: 28),
                   ),
                 ],
               ),
@@ -208,67 +231,74 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 padding: const EdgeInsets.fromLTRB(16, 20, 16, 16),
                 children: [
 
-                  _SettingsCard(
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                  Semantics(
+                    toggled: settings.aiVoiceEnabled,
+                    label:
+                        'AI Voice Assistant, verbose spoken descriptions when TalkBack is off',
+                    onTap: () {
+                      HapticFeedback.lightImpact();
+                      notifier.toggleAiVoice(!settings.aiVoiceEnabled);
+                    },
+                    child: GestureDetector(
+                      onTap: () {
+                        HapticFeedback.lightImpact();
+                        notifier.toggleAiVoice(!settings.aiVoiceEnabled);
+                      },
+                      child: ExcludeSemantics(
+                        child: _SettingsCard(
+                          child: Row(
                             children: [
-                              const Text(
-                                'AI Voice Assistant',
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 22,
-                                  fontWeight: FontWeight.bold,
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Text(
+                                      'AI Voice Assistant',
+                                      style: TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 22,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      'Verbose descriptions',
+                                      style: TextStyle(
+                                        color: Colors.white.withAlpha(100),
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
-                              const SizedBox(height: 4),
-                              Text(
-                                'Verbose descriptions',
-                                style: TextStyle(
-                                  color: Colors.white.withAlpha(100),
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w500,
+                              AnimatedContainer(
+                                duration: const Duration(milliseconds: 300),
+                                width: 64,
+                                height: 40,
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(20),
+                                  color: settings.aiVoiceEnabled ? primaryAmber : const Color(0xFF3C4953),
+                                ),
+                                child: AnimatedAlign(
+                                  duration: const Duration(milliseconds: 300),
+                                  alignment: settings.aiVoiceEnabled ? Alignment.centerRight : Alignment.centerLeft,
+                                  child: Container(
+                                    margin: const EdgeInsets.all(4),
+                                    width: 32,
+                                    height: 32,
+                                    decoration: const BoxDecoration(
+                                      color: Colors.white,
+                                      shape: BoxShape.circle,
+                                      boxShadow: [BoxShadow(color: Colors.black26, blurRadius: 4, offset: Offset(0, 2))],
+                                    ),
+                                  ),
                                 ),
                               ),
                             ],
                           ),
                         ),
-                        Semantics(
-                          label: 'Toggle AI Voice Assistant',
-                          toggled: settings.aiVoiceEnabled,
-                          child: GestureDetector(
-                            onTap: () {
-                              HapticFeedback.lightImpact();
-                              notifier.toggleAiVoice(!settings.aiVoiceEnabled);
-                            },
-                            child: AnimatedContainer(
-                              duration: const Duration(milliseconds: 300),
-                              width: 64,
-                              height: 40,
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(20),
-                                color: settings.aiVoiceEnabled ? primaryAmber : const Color(0xFF3C4953),
-                              ),
-                              child: AnimatedAlign(
-                                duration: const Duration(milliseconds: 300),
-                                alignment: settings.aiVoiceEnabled ? Alignment.centerRight : Alignment.centerLeft,
-                                child: Container(
-                                  margin: const EdgeInsets.all(4),
-                                  width: 32,
-                                  height: 32,
-                                  decoration: const BoxDecoration(
-                                    color: Colors.white,
-                                    shape: BoxShape.circle,
-                                    boxShadow: [BoxShadow(color: Colors.black26, blurRadius: 4, offset: Offset(0, 2))],
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
                   ),
                   const SizedBox(height: 16),
@@ -278,9 +308,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
-                          'Voice Profile',
-                          style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold),
+                        Semantics(
+                          header: true,
+                          child: const Text(
+                            'Voice Profile',
+                            style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold),
+                          ),
                         ),
                         const SizedBox(height: 16),
                         SizedBox(
@@ -295,30 +328,41 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                                     left: profile == VoiceProfile.male ? 0 : 6,
                                     right: profile == VoiceProfile.neutral ? 0 : 6,
                                   ),
-                                  child: GestureDetector(
+                                  child: Semantics(
+                                    button: true,
+                                    selected: isSelected,
+                                    label: '$label voice profile',
                                     onTap: () {
                                       HapticFeedback.selectionClick();
                                       notifier.setVoiceProfile(profile);
                                     },
-                                    child: AnimatedContainer(
-                                      duration: const Duration(milliseconds: 200),
-                                      decoration: BoxDecoration(
-                                        color: isSelected ? primaryAmber : highlight,
-                                        borderRadius: BorderRadius.circular(12),
-                                        border: Border.all(
-                                          color: isSelected ? primaryAmber : Colors.white.withAlpha(25),
-                                        ),
-                                        boxShadow: isSelected
-                                            ? [BoxShadow(color: primaryAmber.withAlpha(76), blurRadius: 15)]
-                                            : null,
-                                      ),
-                                      child: Center(
-                                        child: Text(
-                                          label,
-                                          style: TextStyle(
-                                            color: isSelected ? Colors.black : Colors.white,
-                                            fontSize: 16,
-                                            fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                                    child: GestureDetector(
+                                      onTap: () {
+                                        HapticFeedback.selectionClick();
+                                        notifier.setVoiceProfile(profile);
+                                      },
+                                      child: ExcludeSemantics(
+                                        child: AnimatedContainer(
+                                          duration: const Duration(milliseconds: 200),
+                                          decoration: BoxDecoration(
+                                            color: isSelected ? primaryAmber : highlight,
+                                            borderRadius: BorderRadius.circular(12),
+                                            border: Border.all(
+                                              color: isSelected ? primaryAmber : Colors.white.withAlpha(25),
+                                            ),
+                                            boxShadow: isSelected
+                                                ? [BoxShadow(color: primaryAmber.withAlpha(76), blurRadius: 15)]
+                                                : null,
+                                          ),
+                                          child: Center(
+                                            child: Text(
+                                              label,
+                                              style: TextStyle(
+                                                color: isSelected ? Colors.black : Colors.white,
+                                                fontSize: 16,
+                                                fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                                              ),
+                                            ),
                                           ),
                                         ),
                                       ),
@@ -342,17 +386,22 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           crossAxisAlignment: CrossAxisAlignment.end,
                           children: [
-                            const Text(
-                              'Speech Rate',
-                              style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold),
+                            Semantics(
+                              header: true,
+                              child: const Text(
+                                'Speech Rate',
+                                style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold),
+                              ),
                             ),
-                            Text(
-                              '${settings.speechRate.toStringAsFixed(1)}x',
-                              style: const TextStyle(
-                                color: primaryAmber,
-                                fontSize: 28,
-                                fontWeight: FontWeight.bold,
-                                letterSpacing: -1.0,
+                            ExcludeSemantics(
+                              child: Text(
+                                '${settings.speechRate.toStringAsFixed(1)}x',
+                                style: const TextStyle(
+                                  color: primaryAmber,
+                                  fontSize: 28,
+                                  fontWeight: FontWeight.bold,
+                                  letterSpacing: -1.0,
+                                ),
                               ),
                             ),
                           ],
@@ -362,6 +411,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           value: settings.speechRate,
                           min: 0.5,
                           max: 2.0,
+                          divisions: 15,
+                          semanticFormatterCallback: (val) =>
+                              'Speech Rate ${val.toStringAsFixed(1)}x',
                           onChanged: (val) => notifier.updateSpeechRate(double.parse(val.toStringAsFixed(1))),
                         ),
                       ],
@@ -377,17 +429,22 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           crossAxisAlignment: CrossAxisAlignment.end,
                           children: [
-                            const Text(
-                              'Voice Pitch',
-                              style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold),
+                            Semantics(
+                              header: true,
+                              child: const Text(
+                                'Voice Pitch',
+                                style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold),
+                              ),
                             ),
-                            Text(
-                              settings.pitchLabel,
-                              style: const TextStyle(
-                                color: primaryAmber,
-                                fontSize: 28,
-                                fontWeight: FontWeight.bold,
-                                letterSpacing: -1.0,
+                            ExcludeSemantics(
+                              child: Text(
+                                settings.pitchLabel,
+                                style: const TextStyle(
+                                  color: primaryAmber,
+                                  fontSize: 28,
+                                  fontWeight: FontWeight.bold,
+                                  letterSpacing: -1.0,
+                                ),
                               ),
                             ),
                           ],
@@ -397,6 +454,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           value: settings.voicePitch,
                           min: 0.0,
                           max: 1.0,
+                          divisions: 20,
+                          semanticFormatterCallback: (val) =>
+                              'Voice Pitch ${(val * 100).round()} percent',
                           onChanged: (val) => notifier.updateVoicePitch(double.parse(val.toStringAsFixed(2))),
                         ),
                       ],
@@ -409,9 +469,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
-                          'Vibration Intensity',
-                          style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold),
+                        Semantics(
+                          header: true,
+                          child: const Text(
+                            'Vibration Intensity',
+                            style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold),
+                          ),
                         ),
                         const SizedBox(height: 16),
                         SizedBox(
@@ -426,31 +489,42 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                                     left: level == VibrationLevel.low ? 0 : 4,
                                     right: level == VibrationLevel.high ? 0 : 4,
                                   ),
-                                  child: GestureDetector(
+                                  child: Semantics(
+                                    button: true,
+                                    selected: isSelected,
+                                    label: '$label vibration intensity',
                                     onTap: () {
                                       HapticFeedback.mediumImpact();
                                       notifier.setVibrationLevel(level);
                                     },
-                                    child: AnimatedContainer(
-                                      duration: const Duration(milliseconds: 200),
-                                      decoration: BoxDecoration(
-                                        color: isSelected ? primaryAmber : highlight,
-                                        borderRadius: BorderRadius.circular(12),
-                                        border: Border.all(
-                                          color: isSelected ? Colors.white : Colors.white.withAlpha(25),
-                                          width: isSelected ? 2 : 1,
-                                        ),
-                                        boxShadow: isSelected
-                                            ? [BoxShadow(color: primaryAmber.withAlpha(128), blurRadius: 15)]
-                                            : null,
-                                      ),
-                                      child: Center(
-                                        child: Text(
-                                          label,
-                                          style: TextStyle(
-                                            color: isSelected ? Colors.black : Colors.white70,
-                                            fontSize: 16,
-                                            fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                                    child: GestureDetector(
+                                      onTap: () {
+                                        HapticFeedback.mediumImpact();
+                                        notifier.setVibrationLevel(level);
+                                      },
+                                      child: ExcludeSemantics(
+                                        child: AnimatedContainer(
+                                          duration: const Duration(milliseconds: 200),
+                                          decoration: BoxDecoration(
+                                            color: isSelected ? primaryAmber : highlight,
+                                            borderRadius: BorderRadius.circular(12),
+                                            border: Border.all(
+                                              color: isSelected ? Colors.white : Colors.white.withAlpha(25),
+                                              width: isSelected ? 2 : 1,
+                                            ),
+                                            boxShadow: isSelected
+                                                ? [BoxShadow(color: primaryAmber.withAlpha(128), blurRadius: 15)]
+                                                : null,
+                                          ),
+                                          child: Center(
+                                            child: Text(
+                                              label,
+                                              style: TextStyle(
+                                                color: isSelected ? Colors.black : Colors.white70,
+                                                fontSize: 16,
+                                                fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                                              ),
+                                            ),
                                           ),
                                         ),
                                       ),
@@ -467,37 +541,44 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   const SizedBox(height: 16),
 
 
-                  _SettingsCard(
+                  Semantics(
+                    button: true,
+                    label: 'Language, currently ${settings.language}. Double tap to change.',
+                    onTap: _showLanguagePicker,
                     child: GestureDetector(
                       onTap: _showLanguagePicker,
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                const Text(
-                                  'Language',
-                                  style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold),
+                      child: ExcludeSemantics(
+                        child: _SettingsCard(
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Text(
+                                      'Language',
+                                      style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      settings.language,
+                                      style: const TextStyle(color: primaryAmber, fontSize: 18, fontWeight: FontWeight.w500),
+                                    ),
+                                  ],
                                 ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  settings.language,
-                                  style: const TextStyle(color: primaryAmber, fontSize: 18, fontWeight: FontWeight.w500),
+                              ),
+                              Container(
+                                height: 48,
+                                width: 48,
+                                decoration: BoxDecoration(
+                                  color: highlight,
+                                  shape: BoxShape.circle,
                                 ),
-                              ],
-                            ),
+                                child: const Icon(Icons.arrow_forward_rounded, color: Colors.white, size: 28),
+                              ),
+                            ],
                           ),
-                          Container(
-                            height: 48,
-                            width: 48,
-                            decoration: BoxDecoration(
-                              color: highlight,
-                              shape: BoxShape.circle,
-                            ),
-                            child: const Icon(Icons.arrow_forward_rounded, color: Colors.white, size: 28),
-                          ),
-                        ],
+                        ),
                       ),
                     ),
                   ),
@@ -518,16 +599,18 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         elevation: 6,
                         shadowColor: primaryAmber.withAlpha(76),
                       ),
-                      child: const Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(Icons.play_arrow_rounded, size: 24),
-                          SizedBox(width: 8),
-                          Text(
-                            'TEST VOICE',
-                            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, letterSpacing: 1.5),
-                          ),
-                        ],
+                      child: const ExcludeSemantics(
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(Icons.play_arrow_rounded, size: 24),
+                            SizedBox(width: 8),
+                            Text(
+                              'TEST VOICE',
+                              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, letterSpacing: 1.5),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -545,16 +628,18 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         backgroundColor: Colors.white.withAlpha(8),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                       ),
-                      child: const Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(Icons.restart_alt_rounded, size: 22),
-                          SizedBox(width: 8),
-                          Text(
-                            'RESET TO DEFAULTS',
-                            style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, letterSpacing: 1.5),
-                          ),
-                        ],
+                      child: const ExcludeSemantics(
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(Icons.restart_alt_rounded, size: 22),
+                            SizedBox(width: 8),
+                            Text(
+                              'RESET TO DEFAULTS',
+                              style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, letterSpacing: 1.5),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -594,12 +679,16 @@ class _CustomSlider extends StatelessWidget {
   final double value;
   final double min;
   final double max;
+  final int? divisions;
+  final SemanticFormatterCallback? semanticFormatterCallback;
   final ValueChanged<double> onChanged;
 
   const _CustomSlider({
     required this.value,
     required this.min,
     required this.max,
+    this.divisions,
+    this.semanticFormatterCallback,
     required this.onChanged,
   });
 
@@ -675,6 +764,8 @@ class _CustomSlider extends StatelessWidget {
                     value: value,
                     min: min,
                     max: max,
+                    divisions: divisions,
+                    semanticFormatterCallback: semanticFormatterCallback,
                     onChanged: onChanged,
                   ),
                 ),
@@ -792,42 +883,46 @@ class _ResetConfirmationDialog extends ConsumerWidget {
                   minimumSize: const Size(double.infinity, 72),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                 ),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    const Text(
-                      'YES, RESET',
-                      style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, letterSpacing: 3.0),
+                  child: ExcludeSemantics(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Text(
+                          'YES, RESET',
+                          style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, letterSpacing: 3.0),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          'Confirm Action',
+                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.black.withAlpha(150), letterSpacing: 1.0),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 2),
-                    Text(
-                      'Confirm Action',
-                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.black.withAlpha(150), letterSpacing: 1.0),
-                    ),
-                  ],
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(height: 12),
+              const SizedBox(height: 12),
 
 
-            Semantics(
-              label: 'Cancel',
-              button: true,
-              child: OutlinedButton(
-                onPressed: () => Navigator.of(context).pop(),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: Colors.white,
-                  minimumSize: const Size(double.infinity, 72),
-                  side: BorderSide(color: Colors.white.withAlpha(76), width: 3),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                ),
-                child: const Text(
-                  'CANCEL',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, letterSpacing: 3.0),
+              Semantics(
+                label: 'Cancel',
+                button: true,
+                child: OutlinedButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: Colors.white,
+                    minimumSize: const Size(double.infinity, 72),
+                    side: BorderSide(color: Colors.white.withAlpha(76), width: 3),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                  ),
+                  child: const ExcludeSemantics(
+                    child: Text(
+                      'CANCEL',
+                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, letterSpacing: 3.0),
+                    ),
+                  ),
                 ),
               ),
-            ),
           ],
         ),
       ),

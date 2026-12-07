@@ -13,163 +13,172 @@ class MallSelectorBar extends ConsumerWidget {
     final mallState = ref.watch(mallProvider);
     final activeMallName = mallState.displayName;
 
-    return Semantics(
-      label: 'Selected Mall: $activeMallName. Tap to change your shopping mall.',
-      button: true,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // Main Bar Card
-          GestureDetector(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // Main Bar Card
+        Semantics(
+          label:
+              'Selected Mall: $activeMallName. Double tap to change your shopping mall.',
+          button: true,
+          onTap: () => _openMallSelectionSheet(context, ref),
+          child: GestureDetector(
             onTap: () => _openMallSelectionSheet(context, ref),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              decoration: BoxDecoration(
-                color: const Color(0xFF0F2042),
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(
-                  color: AppTheme.primaryAmber.withAlpha(160),
-                  width: 2,
+            child: ExcludeSemantics(
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF0F2042),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(
+                    color: AppTheme.primaryAmber.withAlpha(160),
+                    width: 2,
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withAlpha(60),
+                      blurRadius: 16,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
                 ),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withAlpha(60),
-                    blurRadius: 16,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
-              ),
-              child: Row(
-                children: [
-                  // Storefront Icon Block
-                  Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(
-                      color: AppTheme.darkNavy,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: AppTheme.primaryAmber.withAlpha(100),
-                        width: 1.5,
+                child: Row(
+                  children: [
+                    // Storefront Icon Block
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: AppTheme.darkNavy,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: AppTheme.primaryAmber.withAlpha(100),
+                          width: 1.5,
+                        ),
+                      ),
+                      child: const Icon(
+                        Icons.storefront_rounded,
+                        color: AppTheme.primaryAmber,
+                        size: 26,
                       ),
                     ),
-                    child: const Icon(
-                      Icons.storefront_rounded,
-                      color: AppTheme.primaryAmber,
-                      size: 26,
-                    ),
-                  ),
-                  const SizedBox(width: 14),
+                    const SizedBox(width: 14),
 
-                  // Texts
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'SELECT YOUR MALL',
-                          style: TextStyle(
-                            color: AppTheme.primaryAmber,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: 1.5,
+                    // Texts
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'SELECT YOUR MALL',
+                            style: TextStyle(
+                              color: AppTheme.primaryAmber,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 1.5,
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          activeMallName,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 17,
-                            fontWeight: FontWeight.bold,
-                            letterSpacing: -0.2,
+                          const SizedBox(height: 2),
+                          Text(
+                            activeMallName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 17,
+                              fontWeight: FontWeight.bold,
+                              letterSpacing: -0.2,
+                            ),
                           ),
-                        ),
-                      ],
-                    ),
-                  ),
-
-                  // Change Chip / Chevron
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: AppTheme.primaryAmber.withAlpha(30),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: AppTheme.primaryAmber.withAlpha(90),
+                        ],
                       ),
                     ),
-                    child: const Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          'CHANGE',
-                          style: TextStyle(
-                            color: AppTheme.primaryAmber,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: 1.0,
+
+                    // Change Chip / Chevron
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: AppTheme.primaryAmber.withAlpha(30),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: AppTheme.primaryAmber.withAlpha(90),
+                        ),
+                      ),
+                      child: const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            'CHANGE',
+                            style: TextStyle(
+                              color: AppTheme.primaryAmber,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 1.0,
+                            ),
                           ),
-                        ),
-                        SizedBox(width: 2),
-                        Icon(
-                          Icons.keyboard_arrow_down_rounded,
-                          color: AppTheme.primaryAmber,
-                          size: 18,
-                        ),
-                      ],
+                          SizedBox(width: 2),
+                          Icon(
+                            Icons.keyboard_arrow_down_rounded,
+                            color: AppTheme.primaryAmber,
+                            size: 18,
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
-          const SizedBox(height: 10),
+        ),
+        const SizedBox(height: 10),
 
-          // Quick Selection Pills
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                _buildQuickPill(
-                  context,
-                  ref,
-                  label: 'DMart',
-                  isSelected: mallState.selectedMall == 'DMart',
-                  onTap: () => _selectQuickMall(ref, 'DMart'),
-                ),
-                const SizedBox(width: 8),
-                _buildQuickPill(
-                  context,
-                  ref,
-                  label: 'Reliance Smart Bazaar',
-                  isSelected: mallState.selectedMall == 'Reliance Smart Bazaar',
-                  onTap: () => _selectQuickMall(ref, 'Reliance Smart Bazaar'),
-                ),
-                const SizedBox(width: 8),
-                _buildQuickPill(
-                  context,
-                  ref,
-                  label: mallState.selectedMall == 'Others' &&
-                          mallState.customMallName.isNotEmpty
-                      ? mallState.customMallName
-                      : 'Others...',
-                  isSelected: mallState.selectedMall == 'Others',
-                  onTap: () {
-                    if (mallState.selectedMall == 'Others') {
-                      _openMallSelectionSheet(context, ref);
-                    } else {
-                      _selectQuickMall(ref, 'Others', openSheetIfCustom: true, context: context);
-                    }
-                  },
-                ),
-              ],
-            ),
+        // Quick Selection Pills
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
+              _buildQuickPill(
+                context,
+                ref,
+                label: 'DMart',
+                isSelected: mallState.selectedMall == 'DMart',
+                onTap: () => _selectQuickMall(ref, 'DMart'),
+              ),
+              const SizedBox(width: 8),
+              _buildQuickPill(
+                context,
+                ref,
+                label: 'Reliance Smart Bazaar',
+                isSelected: mallState.selectedMall == 'Reliance Smart Bazaar',
+                onTap: () => _selectQuickMall(ref, 'Reliance Smart Bazaar'),
+              ),
+              const SizedBox(width: 8),
+              _buildQuickPill(
+                context,
+                ref,
+                label: mallState.selectedMall == 'Others' &&
+                        mallState.customMallName.isNotEmpty
+                    ? mallState.customMallName
+                    : 'Others...',
+                isSelected: mallState.selectedMall == 'Others',
+                onTap: () {
+                  if (mallState.selectedMall == 'Others') {
+                    _openMallSelectionSheet(context, ref);
+                  } else {
+                    _selectQuickMall(
+                      ref,
+                      'Others',
+                      openSheetIfCustom: true,
+                      context: context,
+                    );
+                  }
+                },
+              ),
+            ],
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 
@@ -180,41 +189,49 @@ class MallSelectorBar extends ConsumerWidget {
     required bool isSelected,
     required VoidCallback onTap,
   }) {
-    return GestureDetector(
+    return Semantics(
+      button: true,
+      selected: isSelected,
+      label: 'Select $label mall',
       onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-        decoration: BoxDecoration(
-          color: isSelected ? AppTheme.primaryAmber : const Color(0xFF0F2042),
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: isSelected
-                ? AppTheme.primaryAmber
-                : Colors.white.withAlpha(40),
-            width: isSelected ? 2 : 1,
-          ),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (isSelected) ...[
-              const Icon(
-                Icons.check_circle_rounded,
-                color: AppTheme.darkNavy,
-                size: 14,
-              ),
-              const SizedBox(width: 5),
-            ],
-            Text(
-              label,
-              style: TextStyle(
-                color: isSelected ? AppTheme.darkNavy : Colors.white70,
-                fontSize: 12,
-                fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
-                letterSpacing: 0.2,
+      child: GestureDetector(
+        onTap: onTap,
+        child: ExcludeSemantics(
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+            decoration: BoxDecoration(
+              color: isSelected ? AppTheme.primaryAmber : const Color(0xFF0F2042),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(
+                color: isSelected
+                    ? AppTheme.primaryAmber
+                    : Colors.white.withAlpha(40),
+                width: isSelected ? 2 : 1,
               ),
             ),
-          ],
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (isSelected) ...[
+                  const Icon(
+                    Icons.check_circle_rounded,
+                    color: AppTheme.darkNavy,
+                    size: 14,
+                  ),
+                  const SizedBox(width: 5),
+                ],
+                Text(
+                  label,
+                  style: TextStyle(
+                    color: isSelected ? AppTheme.darkNavy : Colors.white70,
+                    fontSize: 12,
+                    fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                    letterSpacing: 0.2,
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );
@@ -336,6 +353,7 @@ class _MallSelectionSheetState extends State<_MallSelectionSheet> {
                 ],
               ),
               IconButton(
+                tooltip: 'Close mall selector',
                 icon: const Icon(Icons.close_rounded, color: Colors.white70, size: 26),
                 onPressed: () => Navigator.of(context).pop(),
               ),

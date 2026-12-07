@@ -88,12 +88,15 @@ class _PermissionsScreenState extends State<PermissionsScreen> {
                     ],
                   ),
                   const SizedBox(height: 32),
-                  const Text(
-                    'Permissions Setup',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 32,
-                      fontWeight: FontWeight.bold,
+                  Semantics(
+                    header: true,
+                    child: const Text(
+                      'Permissions Setup',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 32,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -203,75 +206,99 @@ class _PermissionsScreenState extends State<PermissionsScreen> {
     required bool isGranted,
     required VoidCallback onGrant,
   }) {
-    return Padding(
-      padding: const EdgeInsets.all(16.0),
-      child: Row(
-        children: [
-          Container(
-            width: 56,
-            height: 56,
-            decoration: BoxDecoration(
-              color: const Color(0xFF0F172A),
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: Colors.white10),
+    return Semantics(
+      container: true,
+      label:
+          '$title permission: ${isGranted ? "Granted" : "Not granted"}. $subtitle',
+      child: Padding(
+        padding: const EdgeInsets.all(16.0),
+        child: Row(
+          children: [
+            ExcludeSemantics(
+              child: Container(
+                width: 56,
+                height: 56,
+                decoration: BoxDecoration(
+                  color: const Color(0xFF0F172A),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: Colors.white10),
+                ),
+                child: Icon(icon, color: AppTheme.primaryAmber, size: 28),
+              ),
             ),
-            child: Icon(icon, color: AppTheme.primaryAmber, size: 28),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
+            const SizedBox(width: 12),
+            Expanded(
+              child: ExcludeSemantics(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Flexible(
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: Alignment.centerLeft,
-                        child: Text(
-                          title,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 20,
-                            fontWeight: FontWeight.bold,
+                    Row(
+                      children: [
+                        Flexible(
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerLeft,
+                            child: Text(
+                              title,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 20,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
                           ),
                         ),
-                      ),
+                        const SizedBox(width: 4),
+                        Icon(
+                          isGranted ? Icons.check_circle : Icons.cancel,
+                          color: isGranted ? Colors.green : Colors.red,
+                          size: 20,
+                        ),
+                      ],
                     ),
-                    const SizedBox(width: 4),
-                    Icon(
-                      isGranted ? Icons.check_circle : Icons.cancel,
-                      color: isGranted ? Colors.green : Colors.red,
-                      size: 20,
+                    const SizedBox(height: 4),
+                    Text(
+                      subtitle,
+                      style: const TextStyle(
+                        color: Colors.white54,
+                        fontSize: 14,
+                      ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  subtitle,
-                  style: const TextStyle(
-                    color: Colors.white54,
-                    fontSize: 14,
+              ),
+            ),
+            if (!isGranted)
+              Semantics(
+                button: true,
+                label: 'Grant $title permission',
+                child: ElevatedButton(
+                  onPressed: onGrant,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF334155),
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 12,
+                    ),
+                  ),
+                  child: const ExcludeSemantics(
+                    child: Text(
+                      'GRANT',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 1.0,
+                      ),
+                    ),
                   ),
                 ),
-              ],
-            ),
-          ),
-          if (!isGranted)
-            ElevatedButton(
-              onPressed: onGrant,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF334155),
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               ),
-              child: const Text(
-                'GRANT',
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, letterSpacing: 1.0),
-              ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }
