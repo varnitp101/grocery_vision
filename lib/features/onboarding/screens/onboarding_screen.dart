@@ -1,25 +1,24 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_tts/flutter_tts.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../services/tts_service.dart';
 import 'permissions_screen.dart';
 
-class OnboardingScreen extends StatefulWidget {
+class OnboardingScreen extends ConsumerStatefulWidget {
   const OnboardingScreen({super.key});
 
   @override
-  State<OnboardingScreen> createState() => _OnboardingScreenState();
+  ConsumerState<OnboardingScreen> createState() => _OnboardingScreenState();
 }
 
-class _OnboardingScreenState extends State<OnboardingScreen> {
+class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   final PageController _pageController = PageController();
-  final FlutterTts _flutterTts = FlutterTts();
   int _currentPage = 0;
 
   @override
   void dispose() {
     _pageController.dispose();
-    _flutterTts.stop();
     super.dispose();
   }
 
@@ -70,10 +69,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   }
 
   void _simulateHaptics() async {
-
-    await _flutterTts.setSpeechRate(0.5);
-    _flutterTts.speak("Hey there");
-
+    await ref.read(ttsServiceProvider).speak(
+          'Audio and haptics ready.',
+          isAutoScreenSummary: true,
+        );
 
     HapticFeedback.lightImpact();
     await Future.delayed(const Duration(milliseconds: 200));
@@ -432,36 +431,39 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             child: Semantics(
               button: true,
               label: leftText,
+              onTap: onLeftTab,
               child: GestureDetector(
                 onTap: onLeftTab,
-                child: Container(
-                  decoration: const BoxDecoration(
-                    color: Color(0xFF121212),
-                    border: Border(top: BorderSide(color: Colors.white10, width: 4)),
-                  ),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: AppTheme.darkNavy,
-                          shape: BoxShape.circle,
-                          border: Border.all(color: Colors.white24, width: 2),
+                child: ExcludeSemantics(
+                  child: Container(
+                    decoration: const BoxDecoration(
+                      color: Color(0xFF121212),
+                      border: Border(top: BorderSide(color: Colors.white10, width: 4)),
+                    ),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: AppTheme.darkNavy,
+                            shape: BoxShape.circle,
+                            border: Border.all(color: Colors.white24, width: 2),
+                          ),
+                          child: Icon(leftIcon, color: Colors.white54, size: 36),
                         ),
-                        child: Icon(leftIcon, color: Colors.white54, size: 36),
-                      ),
-                      const SizedBox(height: 16),
-                      Text(
-                        leftText,
-                        style: const TextStyle(
-                          color: Colors.white54,
-                          fontSize: 24,
-                          fontWeight: FontWeight.bold,
-                          letterSpacing: 2.0,
-                        ),
-                      )
-                    ],
+                        const SizedBox(height: 16),
+                        Text(
+                          leftText,
+                          style: const TextStyle(
+                            color: Colors.white54,
+                            fontSize: 24,
+                            fontWeight: FontWeight.bold,
+                            letterSpacing: 2.0,
+                          ),
+                        )
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -473,36 +475,39 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             child: Semantics(
               button: true,
               label: rightText,
+              onTap: onRightTap,
               child: GestureDetector(
                 onTap: onRightTap,
-                child: Container(
-                  decoration: const BoxDecoration(
-                    color: AppTheme.primaryAmber,
-                    border: Border(top: BorderSide(color: Colors.black, width: 4)),
-                  ),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.1),
-                          shape: BoxShape.circle,
-                          border: Border.all(color: Colors.black26, width: 4),
+                child: ExcludeSemantics(
+                  child: Container(
+                    decoration: const BoxDecoration(
+                      color: AppTheme.primaryAmber,
+                      border: Border(top: BorderSide(color: Colors.black, width: 4)),
+                    ),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.1),
+                            shape: BoxShape.circle,
+                            border: Border.all(color: Colors.black26, width: 4),
+                          ),
+                          child: Icon(rightIcon, color: Colors.black, size: 36),
                         ),
-                        child: Icon(rightIcon, color: Colors.black, size: 36),
-                      ),
-                      const SizedBox(height: 16),
-                      Text(
-                        rightText,
-                        style: const TextStyle(
-                          color: Colors.black,
-                          fontSize: 24,
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: 2.0,
-                        ),
-                      )
-                    ],
+                        const SizedBox(height: 16),
+                        Text(
+                          rightText,
+                          style: const TextStyle(
+                            color: Colors.black,
+                            fontSize: 24,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: 2.0,
+                          ),
+                        )
+                      ],
+                    ),
                   ),
                 ),
               ),

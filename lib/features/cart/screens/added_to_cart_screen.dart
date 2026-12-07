@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_tts/flutter_tts.dart';
 import '../../../models/product_model.dart';
+import '../../../services/tts_service.dart';
 import '../providers/cart_provider.dart';
 import '../../dashboard/screens/dashboard_screen.dart';
+import '../../scanner/screens/scanner_screen.dart';
 
 class AddedToCartScreen extends ConsumerStatefulWidget {
   final Product product;
@@ -15,26 +16,33 @@ class AddedToCartScreen extends ConsumerStatefulWidget {
 }
 
 class _AddedToCartScreenState extends ConsumerState<AddedToCartScreen> {
-  final FlutterTts _tts = FlutterTts();
-
   @override
   void initState() {
     super.initState();
-    _announceAdded();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        _announceAdded();
+      }
+    });
   }
 
   Future<void> _announceAdded() async {
-
-
+    if (!mounted) return;
     final totalItems = ref.read(cartProvider.notifier).totalItems;
     final String announcement = 'Success. ${widget.product.name} added to cart. '
-        'Total items are now $totalItems. Double tap top button to view cart or bottom button to scan more.';
-    await _tts.speak(announcement);
+        'Total items are now $totalItems. Double tap Go to Cart or Continue Scanning.';
+    await ref.read(ttsServiceProvider).speak(
+          announcement,
+          priority: TtsPriority.immediate,
+          isAutoScreenSummary: true,
+        );
   }
 
   @override
   void dispose() {
-    _tts.stop();
+    try {
+      ref.read(ttsServiceProvider).stop();
+    } catch (_) {}
     super.dispose();
   }
 
@@ -52,24 +60,32 @@ class _AddedToCartScreenState extends ConsumerState<AddedToCartScreen> {
           child: Column(
             children: [
 
-              const Padding(
-                padding: EdgeInsets.only(top: 24, bottom: 16),
-                child: Text(
-                  'ADDED\nTO CART',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 48,
-                    fontWeight: FontWeight.w900,
-                    height: 1.0,
-                    letterSpacing: 2.0,
+              Semantics(
+                header: true,
+                label:
+                    'Added to Cart: ${widget.product.name}, ${widget.product.size ?? "1 item"}. Total items in cart: $totalItems.',
+                child: const ExcludeSemantics(
+                  child: Padding(
+                    padding: EdgeInsets.only(top: 24, bottom: 16),
+                    child: Text(
+                      'ADDED\nTO CART',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 48,
+                        fontWeight: FontWeight.w900,
+                        height: 1.0,
+                        letterSpacing: 2.0,
+                      ),
+                    ),
                   ),
                 ),
               ),
 
 
               Expanded(
-                child: Center(
+                child: ExcludeSemantics(
+                  child: Center(
                   child: SingleChildScrollView(
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
@@ -173,23 +189,18 @@ class _AddedToCartScreenState extends ConsumerState<AddedToCartScreen> {
                   ),
                 ),
                 ),
+                ),
               ),
 
 
               Column(
                 children: [
                   Semantics(
-                    label: 'Go to Cart',
+                    label: 'Go to Shopping Cart, $totalItems ${totalItems == 1 ? "item" : "items"}',
                     button: true,
                     child: ElevatedButton(
                       onPressed: () {
-                        _tts.stop();
-                        Navigator.of(context).pushAndRemoveUntil(
-                          MaterialPageRoute(
-                            builder: (_) => const DashboardScreen(initialIndex: 2),
-                          ),
-                          (route) => false,
-                        );
+                        DashboardNavigation.switchToTab(ref, 2);
                       },
                       style: ElevatedButton.styleFrom(
                         backgroundColor: primaryAmber,
@@ -198,31 +209,44 @@ class _AddedToCartScreenState extends ConsumerState<AddedToCartScreen> {
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
                         elevation: 10,
                       ),
-                      child: const Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(Icons.shopping_cart_rounded, size: 32),
-                          SizedBox(width: 12),
-                          Text(
-                            'GO TO CART',
-                            style: TextStyle(
-                              fontSize: 20,
-                              fontWeight: FontWeight.bold,
-                              letterSpacing: 2.0,
+                      child: const ExcludeSemantics(
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(Icons.shopping_cart_rounded, size: 32),
+                            SizedBox(width: 12),
+                            Text(
+                              'GO TO CART',
+                              style: TextStyle(
+                                fontSize: 20,
+                                fontWeight: FontWeight.bold,
+                                letterSpacing: 2.0,
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ),
                   const SizedBox(height: 16),
                   Semantics(
                     label: 'Continue Scanning',
+                    hint: 'Double tap to return to camera scanner',
                     button: true,
                     child: OutlinedButton(
                       onPressed: () {
-                        _tts.stop();
-                        Navigator.of(context).pop();
+                        ref.read(ttsServiceProvider).stop();
+                        var foundScanner = false;
+                        Navigator.of(context).popUntil((route) {
+                          if (route.settings.name == ScannerScreen.routeName) {
+                            foundScanner = true;
+                            return true;
+                          }
+                          return route.isFirst;
+                        });
+                        if (!foundScanner && context.mounted) {
+                          Navigator.of(context).push(ScannerScreen.route());
+                        }
                       },
                       style: OutlinedButton.styleFrom(
                         foregroundColor: Colors.white,
@@ -230,20 +254,22 @@ class _AddedToCartScreenState extends ConsumerState<AddedToCartScreen> {
                         side: BorderSide(color: Colors.white.withAlpha(76), width: 3),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
                       ),
-                      child: const Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(Icons.qr_code_scanner_rounded, size: 32),
-                          SizedBox(width: 12),
-                          Text(
-                            'CONTINUE SCANNING',
-                            style: TextStyle(
-                              fontSize: 20,
-                              fontWeight: FontWeight.bold,
-                              letterSpacing: 2.0,
+                      child: const ExcludeSemantics(
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(Icons.qr_code_scanner_rounded, size: 32),
+                            SizedBox(width: 12),
+                            Text(
+                              'CONTINUE SCANNING',
+                              style: TextStyle(
+                                fontSize: 20,
+                                fontWeight: FontWeight.bold,
+                                letterSpacing: 2.0,
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ),

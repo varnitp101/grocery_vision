@@ -1,0 +1,11 @@
+{
+  "parameters": {
+    "gemini_model": {
+      "defaultValue": {
+        "value": "gemini-4-carbon"
+      },
+      "description": "Active Firebase AI Logic Gemini model used by Grocery Vision for multimodal OCR and product analysis.",
+      "valueType": "STRING"
+    }
+  }
+}

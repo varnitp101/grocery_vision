@@ -21,11 +21,52 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
   bool _isLoading = false;
 
   void _signup() async {
+    final name = _nameController.text.trim();
+    final email = _emailController.text.trim();
+    final password = _passwordController.text.trim();
+
+    if (name.isEmpty) {
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => const LoginErrorScreen(
+            title: 'MISSING\nNAME',
+            errorMessage: 'Please enter your full name.',
+          ),
+        ),
+      );
+      return;
+    }
+
+    if (email.isEmpty || !email.contains('@')) {
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => const LoginErrorScreen(
+            title: 'INVALID\nEMAIL',
+            errorMessage: 'Please enter a valid email address.',
+          ),
+        ),
+      );
+      return;
+    }
+
+    if (password.length < 6) {
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => const LoginErrorScreen(
+            title: 'WEAK\nPASSWORD',
+            errorMessage: 'Password must be at least 6 characters long.',
+          ),
+        ),
+      );
+      return;
+    }
+
     setState(() => _isLoading = true);
     try {
       await ref.read(authControllerProvider).signUpWithEmail(
-            _emailController.text.trim(),
-            _passwordController.text.trim(),
+            email,
+            password,
+            displayName: name,
           );
       if (mounted) {
         Navigator.of(context).pushReplacement(
@@ -151,18 +192,21 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     const SizedBox(height: 16),
-                    RichText(
-                      text: const TextSpan(
-                        style: TextStyle(
-                          fontSize: 40,
-                          fontWeight: FontWeight.bold,
-                          height: 1.1,
-                          letterSpacing: -0.5,
+                    Semantics(
+                      header: true,
+                      child: RichText(
+                        text: const TextSpan(
+                          style: TextStyle(
+                            fontSize: 40,
+                            fontWeight: FontWeight.bold,
+                            height: 1.1,
+                            letterSpacing: -0.5,
+                          ),
+                          children: [
+                            TextSpan(text: 'Sign ', style: TextStyle(color: Colors.white)),
+                            TextSpan(text: 'Up', style: TextStyle(color: primaryAmber)),
+                          ],
                         ),
-                        children: [
-                          TextSpan(text: 'Sign ', style: TextStyle(color: Colors.white)),
-                          TextSpan(text: 'Up', style: TextStyle(color: primaryAmber)),
-                        ],
                       ),
                     ),
                     const SizedBox(height: 8),
@@ -213,13 +257,14 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                             controller: _passwordController,
                             isSecure: _obscurePassword,
                             colorConfig: const {'surfaceInput': surfaceInput, 'primaryAmber': primaryAmber},
-                            suffixIcon: GestureDetector(
-                              onTap: () {
+                            suffixIcon: IconButton(
+                              tooltip: _obscurePassword ? 'Show password' : 'Hide password',
+                              onPressed: () {
                                 setState(() {
                                   _obscurePassword = !_obscurePassword;
                                 });
                               },
-                              child: Icon(
+                              icon: Icon(
                                 _obscurePassword ? Icons.visibility_off_outlined : Icons.visibility_outlined,
                                 color: Colors.white54,
                               ),
@@ -236,7 +281,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
-                            'Strong passwords ensure better clinical data security.',
+                            'Strong passwords ensure better account security.',
                             style: TextStyle(color: Colors.white.withValues(alpha: 0.5), fontSize: 12),
                           ),
                         ),
@@ -290,8 +335,9 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                       child: const Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-
-                          Icon(Icons.g_mobiledata, color: Colors.black, size: 40),
+                          ExcludeSemantics(
+                            child: Icon(Icons.g_mobiledata, color: Colors.black, size: 40),
+                          ),
                           SizedBox(width: 8),
                           Text(
                             'Sign in with Google',
@@ -314,8 +360,8 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                         'Already have an account? ',
                         style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w500),
                       ),
-                      GestureDetector(
-                        onTap: () {
+                      TextButton(
+                        onPressed: () {
                           Navigator.of(context).pushReplacement(
                             MaterialPageRoute(builder: (_) => const LoginScreen()),
                           );
